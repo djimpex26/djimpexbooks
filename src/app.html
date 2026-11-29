@@ -95,7 +95,7 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
 .sec-t{font-family:var(--f-display);font-size:15px;margin:18px 0 8px;font-weight:700}
 .lines .cell{padding:4px 6px;border-radius:3px}
 .lines td{padding:4px 5px}
-.lines td.itm{min-width:330px}.lines td.itm>[name=item]{width:100%;font-weight:600}
+.lines td.itm{min-width:330px}.blk-sum{font-size:12px;margin-top:3px;line-height:1.5}.modal.xwide{max-width:min(1180px,96vw);max-height:calc(100vh - 40px);overflow:auto}.sgrid th:first-child{min-width:130px;text-align:left;white-space:nowrap}.sgrid tr.pr th{font-weight:500}.sgrid td{padding:3px}.sgrid tfoot td,.sgrid tfoot th{font-weight:700}.lines td.itm>[name=item]{width:100%;font-weight:600}
 .lines .sub{display:flex;gap:4px;margin-top:4px}.lines .sub input{flex:1 1 0;min-width:0;font-size:12px}.lines .sub [name=size]{flex:0 0 72px}.lines .sub [name=colour]{flex:0 0 110px}
 .lines tbody tr[data-row]>td{border-bottom:1px solid var(--line);vertical-align:top}
 .lines [data-stk] .btn{margin-left:6px}
@@ -476,7 +476,7 @@ function nextNo(type,date){
 /* ---------- navigation ---------- */
 const MENU=[
  {sec:'Gateway',items:[['D','Dashboard','home']]},
- {sec:'Masters',items:[['C','Create ledger','ledger-form'],['I','Create stock item','item-form'],['Z','Size & colour set','variants'],['A','Ledgers','ledgers'],['M','Stock items','items'],['H','Chart of accounts','coa']]},
+ {sec:'Masters',items:[['C','Create ledger','ledger-form'],['I','Create stock item','item-form'],['Z','Styles (size × colour)','variants'],['A','Ledgers','ledgers'],['M','Stock items','items'],['H','Chart of accounts','coa']]},
  {sec:'Transactions',items:[['V','Vouchers','vch-types'],['K','Day book','daybook']]},
  {sec:'Banking & GST',items:[['N','Bank reconciliation','brs'],['G','GSTR-1','gstr1'],['3','GSTR-3B','gstr3b']]},
  {sec:'Accounts reports',items:[['B','Balance sheet','bs'],['P','Profit & loss','pl'],['T','Trial balance','tb'],['L','Ledger statement','lstmt'],['O','Outstandings','outstanding'],['R','Sales register','sreg'],['E','Purchase register','preg']]},
@@ -682,9 +682,9 @@ function invForm(type,v){
  ${type==='sales'?'':''}
 </div>
 <div class="sec-t">Items</div>
-<div class="tw"><table class="t lines"><thead><tr><th>Item${(()=>{const bc=billCfg();const x=[bc.size&&'size',bc.colour&&'colour',bc.desc&&'description'].filter(Boolean);return x.length?` <span class="muted" style="font-weight:400">with ${x.join(', ')} below</span>`:''})()}</th><th ${billCfg().godown?'':'hidden'}>Godown</th><th ${billCfg().batch?'':'hidden'}>Batch / lot</th><th class="n">Qty</th><th class="n">Rate</th><th class="n" ${billCfg().disc?'':'hidden'}>Disc %</th><th>GST %</th><th class="n">Taxable</th><th class="n">Tax</th><th class="n">Amount</th><th></th></tr></thead>
-<tbody id="lines">${lines.map(lineRow).join('')}</tbody></table></div>
-<div class="bar"><button class="btn sm" type="button" data-addrow>Add item row</button><button class="btn sm" type="button" id="gridBtn">Add by size × colour grid</button><span class="hint">Enter moves to the next box. Enter on the last box adds a row. ${gstRuleText()}</span></div>
+<div class="tw"><table class="t lines"><thead><tr><th>Item <span class="muted" style="font-weight:400">type a style no. to open its colour × size grid</span></th><th ${billCfg().godown?'':'hidden'}>Godown</th><th ${billCfg().batch?'':'hidden'}>Batch / lot</th><th class="n">Qty</th><th class="n">Rate</th><th class="n" ${billCfg().disc?'':'hidden'}>Disc %</th><th>GST %</th><th class="n">Taxable</th><th class="n">Tax</th><th class="n">Amount</th><th></th></tr></thead>
+<tbody id="lines">${entryRows(v?.lines)}</tbody></table></div>
+<div class="bar"><button class="btn sm" type="button" data-addrow>Add item row</button><span class="hint">Enter moves to the next box. Enter on the last box adds a row. ${gstRuleText()}</span></div>
 <div class="totals" id="vtot"></div>
 ${type==='sales'?`<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Dispatch details (transport, e-way bill)</summary><div class="form" style="margin-top:8px">
  <div class="f"><label for="v_tr">Transporter</label><input id="v_tr" name="transporter" value="${esc(v?.transporter)}"></div>
@@ -695,8 +695,8 @@ ${type==='sales'?`<details style="margin-top:10px"><summary class="muted" style=
 <div class="bar"><button class="btn pri" type="submit">Save${type==='sales'?' and view invoice':''} <span style="opacity:.7">Ctrl+S</span></button><span class="hint" id="vErr"></span></div>
 </form>`}
 function lineRow(l={}){const it=S.items[l.item];const bc=billCfg();
- return `<tr data-row data-item="${esc(l.item||'')}"><td class="itm"><input class="cell" name="item" list="dl-items" autocomplete="off" value="${esc(it?.name||l._name||'')}" placeholder="Item name or style no." aria-label="Item">
- ${bc.size||bc.colour||bc.desc?`<div class="sub">${bc.size?`<input class="cell" name="size" list="dl-size" autocomplete="off" placeholder="Size" aria-label="Size" value="${esc(it?.size||l.size||'')}">`:''}${bc.colour?`<input class="cell" name="colour" list="dl-colour" autocomplete="off" placeholder="Colour" aria-label="Colour" value="${esc(it?.colour||l.colour||'')}">`:''}${bc.desc?`<input class="cell" name="desc" placeholder="Description (optional)" aria-label="Description" value="${esc(l.desc||'')}">`:''}</div>`:''}<div class="hint" data-stk></div></td>
+ return `<tr data-row><td class="itm"><input class="cell" name="item" list="dl-items" autocomplete="off" value="${esc(it?.name||l._name||'')}" placeholder="Style no. or item name" aria-label="Item">
+ ${bc.desc?`<div class="sub"><input class="cell" name="desc" placeholder="Description (optional)" aria-label="Description" value="${esc(l.desc||'')}"></div>`:''}<div class="hint" data-stk></div></td>
  <td ${bc.godown?'':'hidden'}><input class="cell" name="godown" list="dl-godown" value="${esc(l.godown||godowns()[0])}" style="min-width:110px"></td>
  <td ${bc.batch?'':'hidden'}><input class="cell" name="batch" value="${esc(l.batch||'')}" ${l.item?`list="dlb-${l.item}"`:''} autocomplete="off" style="min-width:90px"><div class="hint" data-bstk></div></td>
  <td><input class="cell num" name="qty" inputmode="decimal" value="${l.qty??''}" style="width:70px"></td>
@@ -704,83 +704,189 @@ function lineRow(l={}){const it=S.items[l.item];const bc=billCfg();
  <td ${bc.disc?'':'hidden'}><input class="cell num" name="disc" inputmode="decimal" value="${l.disc||''}" style="width:60px"></td>
  <td><select class="cell" name="gstSel" data-lastcell="1" style="min-width:78px">${['auto','0','5','12','18','28'].map(g=>`<option value="${g}" ${String(l.gstSel??'auto')===g?'selected':''}>${g==='auto'?'Auto':g+'%'}</option>`).join('')}</select></td>
  <td class="c" data-c="taxable"></td><td class="c" data-c="tax"></td><td class="c" data-c="amt"></td><td><button class="btn sm" type="button" data-delrow aria-label="Remove row">×</button></td></tr>`}
+function blockRow(b){const t=styleFamily(b.style)[0]||{};const bc=billCfg();const by={};
+ for(const l of b.lines){const it=S.items[l.item]||{};const c=it.colour||'—';(by[c]=by[c]||[]).push(`${it.size||'?'} × ${inr(l.qty,0)}`)}
+ const q=b.lines.reduce((a,l)=>a+(+l.qty||0),0);const bts=[...new Set(b.lines.map(l=>l.batch).filter(Boolean))];
+ return `<tr data-row data-blk="${esc(JSON.stringify(b))}"><td class="itm"><div><b>${esc(b.style)}</b> <span class="muted">${esc([t.category,t.gender,t.fabric].filter(Boolean).join(' · '))}</span></div>
+ <div class="blk-sum">${Object.entries(by).map(([c,a])=>`<div><b>${esc(c)}</b>: ${esc(a.join(', '))}</div>`).join('')}</div>${b.desc?`<div class="hint">${esc(b.desc)}</div>`:''}
+ <button class="btn sm" type="button" data-editblk style="margin-top:4px">Edit sizes, colours and rates</button></td>
+ <td ${bc.godown?'':'hidden'}>${esc(b.godown||'')}</td><td ${bc.batch?'':'hidden'}>${esc(b.batch||bts.join(', '))}</td>
+ <td class="c">${inr(q,0)}</td><td class="c">by size</td><td class="c" ${bc.disc?'':'hidden'}>${b.disc?inr(b.disc):''}</td><td class="c">${b.gstSel&&b.gstSel!=='auto'?b.gstSel+'%':'Auto'}</td>
+ <td class="c" data-c="taxable"></td><td class="c" data-c="tax"></td><td class="c" data-c="amt"></td><td><button class="btn sm" type="button" data-delrow aria-label="Remove row">×</button></td></tr>`}
+function groupLines(lines){const out=[];
+ for(const l of lines){const it=S.items[l.item];if(!it||!it.style){out.push({single:l});continue}
+  const k=[it.style,l.godown||'',+l.disc||0,l.gstSel||'auto'].join('|');let g=out.find(x=>x.k===k);
+  if(!g){g={k,blk:{style:it.style,godown:l.godown||'',disc:+l.disc||0,gstSel:l.gstSel||'auto',desc:'',batch:'',lines:[]}};out.push(g)}
+  if(l.desc&&!g.blk.desc)g.blk.desc=l.desc;g.blk.lines.push({item:l.item,qty:l.qty,rate:l.rate,batch:l.batch||''})}
+ for(const g of out)if(g.blk){const bs=[...new Set(g.blk.lines.map(l=>l.batch))];if(bs.length===1)g.blk.batch=bs[0]}
+ return out}
+function entryRows(lines){const gs=groupLines((lines||[]).filter(l=>l.item));return (gs.length?gs.map(g=>g.blk?blockRow(g.blk):lineRow(g.single)).join(''):'')+lineRow({})}
 function styleFamily(name){const n=String(name||'').trim().toLowerCase();return n?Object.values(S.items).filter(i=>(i.style||'').toLowerCase()===n):[]}
-function resolveRow(tr){const name=($('[name=item]',tr).value||'').trim();if(!name)return null;
- const sz=($('[name=size]',tr)?.value||'').trim().toLowerCase(),col=($('[name=colour]',tr)?.value||'').trim().toLowerCase();
- const ex=itemByName(name);
- if(ex){const same=(!sz||String(ex.size||'').toLowerCase()===sz)&&(!col||String(ex.colour||'').toLowerCase()===col);if(same||!ex.style)return ex}
- const fam=styleFamily(ex?ex.style:name);if(!fam.length)return null;
- const m=fam.filter(i=>(!sz||String(i.size||'').toLowerCase()===sz)&&(!col||String(i.colour||'').toLowerCase()===col));
- return m.length===1?m[0]:null}
+function rowLines(tr){
+ if(tr.dataset.blk){const b=JSON.parse(tr.dataset.blk);return b.lines.map((l,i)=>({item:l.item,qty:+l.qty||0,rate:+l.rate||0,disc:+b.disc||0,godown:b.godown||godowns()[0],batch:l.batch||'',gstSel:b.gstSel||'auto',desc:i===0?(b.desc||''):'',_blk:1}))}
+ const g=n=>$(`[name=${n}]`,tr)?.value||'';const nm=g('item').trim();const it=itemByName(nm);
+ return [{item:it?.id||'',_name:nm,desc:g('desc').trim(),godown:g('godown'),batch:g('batch'),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:g('gstSel')}]}
+
+/* One window for a style: colours are rows, sizes are columns, with size-wise MRP and rates.
+   mode 'bill' enters quantities for a bill; mode 'master' creates or edits the style. */
+function styleWindow(o,onDone){
+ const root=$('#modalRoot');const bill=o.mode==='bill';const type=o.type;const sale=type==='sales'||type==='creditnote';const isOut=bill&&VT[type].dir<0;
+ const blk=o.block||{};let style=String(blk.style||o.style||'').trim();
+ const lc=x=>String(x??'').trim().toLowerCase();const F=styleFamily(style);const isNew=!F.length;const tpl=F[0]||{};
+ const skuOf=(c,z)=>styleFamily(style).find(i=>lc(i.colour)===lc(c)&&lc(i.size)===lc(z));
+ const st={sizes:sortVals('size',[...new Set(F.map(i=>i.size).filter(Boolean))]),colours:[...new Set(F.map(i=>i.colour).filter(Boolean))],mrp:{},rate:{},prate:{},qty:{},on:{}};
+ for(const z of st.sizes){const a=F.filter(i=>i.size===z);const pick=k=>{const x=a.find(i=>i[k]!==''&&i[k]!=null);return x?x[k]:''};st.mrp[z]=pick('mrp');st.rate[z]=bill&&!sale?pick('purRate'):pick('saleRate');st.prate[z]=pick('purRate')}
+ if(bill)for(const l of blk.lines||[]){const it=S.items[l.item];if(!it)continue;st.qty[it.colour+'|'+it.size]=l.qty;st.rate[it.size]=l.rate}
+ const stk=stockAt('9999-12-31');const bc=billCfg();const gs=String(tpl.gst??'auto');
+ const fld=(n,l,val,extra='')=>`<div class="f"><label for="sw_${n}">${l}</label><input id="sw_${n}" name="${n}" value="${esc(val??'')}" ${extra}></div>`;
+ root.innerHTML=`<div class="modal-bg"><div class="modal xwide" role="dialog" aria-modal="true" id="swBox">
+ <h3>${isNew?(style?'New style '+esc(style):'New style'):'Style '+esc(style)}${bill?' · enter quantities':''}</h3>
+ <details id="swDet" ${isNew?'open':''}><summary class="muted" style="cursor:pointer">Style details${isNew?'':': '+esc([tpl.category,tpl.gender,tpl.fabric].filter(Boolean).join(' · '))}</summary><div class="form" style="margin-top:8px">
+  ${fld('style','Style code',style,isNew?'required':'readonly')}${fld('category','Product / category',tpl.category,'list="dl-cat"')}
+  <div class="f"><label for="sw_gender">For</label><select id="sw_gender" name="gender">${['Boys','Girls','Unisex'].map(x=>`<option ${tpl.gender===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  ${fld('fabric','Fabric',tpl.fabric,'list="dl-fabric"')}${fld('hsn','HSN code',tpl.hsn,'list="dl-hsn"')}
+  <div class="f"><label for="sw_gst">GST rate</label><select id="sw_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${gs===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
+  ${customParams().map(c=>fld(c.key,esc(c.label),tpl[c.key],`list="dl-${c.key}"`)).join('')}</div></details>
+ <details id="swPick" ${isNew||!bill?'open':''} style="margin-top:8px"><summary class="muted" style="cursor:pointer">Sizes and colours of this style</summary>
+  <div class="hint" style="margin:6px 0 4px">Sizes</div><div class="chips" id="swSizes"></div>
+  <div class="bar" style="margin-top:4px"><input id="swNewSize" class="cell" placeholder="Other size" style="width:110px"><button class="btn sm" type="button" id="swAddSize">Add size</button></div>
+  <div class="hint" style="margin:6px 0 4px">Colours</div><div class="chips" id="swCols"></div>
+  <div class="bar" style="margin-top:4px"><input id="swNewCol" class="cell" placeholder="Other colour" list="dl-colour" style="width:160px"><button class="btn sm" type="button" id="swAddCol">Add colour</button></div></details>
+ ${bill?`<div class="bar" style="margin-top:8px">${bc.godown?`<div class="f"><label for="swGd">Godown</label><input id="swGd" list="dl-godown" value="${esc(blk.godown||godowns()[0])}"></div>`:''}
+  ${bc.batch?`<div class="f"><label for="swBatch">Batch / lot</label><input id="swBatch" value="${esc(blk.batch||'')}" placeholder="${isOut?'Blank = oldest lot':'e.g. LOT-DEC'}"></div>`:''}
+  ${bc.disc?`<div class="f"><label for="swDisc">Disc %</label><input id="swDisc" inputmode="decimal" value="${blk.disc||''}" style="width:80px"></div>`:''}
+  ${bc.desc?`<div class="f" style="flex-basis:260px"><label for="swDesc">Description on bill</label><input id="swDesc" value="${esc(blk.desc||'')}"></div>`:''}</div>`:''}
+ <div class="tw" id="swGrid" style="margin-top:8px"></div>
+ <div class="bar" style="justify-content:flex-end"><span class="hint" id="swMsg" style="margin-right:auto"></span><button class="btn" type="button" id="swNo">Cancel</button><button class="btn pri" type="button" id="swOk">${bill?'Add to bill':'Save style'}</button></div></div></div>`;
+ const box=$('#swBox');
+ const collect=()=>{for(const i of $$('[data-k]',box))st[i.dataset.k][i.dataset.z]=i.value.trim();for(const i of $$('[data-q]',box))st.qty[i.dataset.q]=i.value.trim();for(const i of $$('[data-on]',box))st.on[i.dataset.on]=i.checked};
+ const hasSku=(c,z)=>!!skuOf(c,z);
+ const chips=()=>{const zs=sortVals('size',[...new Set([...LIST('size'),...st.sizes])]);const cs=[...new Set([...LIST('colour'),...st.colours])];
+  $('#swSizes').innerHTML=zs.map(z=>`<button type="button" class="chip ${st.sizes.includes(z)?'on':''}" data-tz="${esc(z)}">${esc(z)}</button>`).join('');
+  $('#swCols').innerHTML=cs.map(c=>`<button type="button" class="chip ${st.colours.includes(c)?'on':''}" data-tc="${esc(c)}">${esc(c)}</button>`).join('')};
+ const rateRow=(k,label)=>`<tr class="pr"><th>${label} <button class="btn sm" type="button" data-fill="${k}" title="Copy the first value to empty boxes">fill →</button></th>${st.sizes.map(z=>`<td><input class="cell num grid-in" data-k="${k}" data-z="${esc(z)}" inputmode="decimal" value="${esc(st[k][z]??'')}" aria-label="${esc(label+' '+z)}"></td>`).join('')}${bill?'<td></td>':''}</tr>`;
+ const draw=()=>{chips();
+  if(!st.sizes.length||!st.colours.length){$('#swGrid').innerHTML='<p class="hint">Pick the sizes and colours of this style above.</p>';return}
+  $('#swGrid').innerHTML=`<table class="t sgrid"><thead><tr><th>Colour \\ Size</th>${st.sizes.map(z=>`<th class="n">${esc(z)}</th>`).join('')}${bill?'<th class="n">Total</th>':''}</tr>
+  ${rateRow('mrp','MRP')}${rateRow('rate',bill?(sale?'Sale rate':'Purchase rate'):'Sale rate')}${bill?'':rateRow('prate','Purchase rate')}</thead>
+  <tbody>${st.colours.map(c=>`<tr><th>${esc(c)}</th>${st.sizes.map(z=>{const k=c+'|'+z;const it=skuOf(c,z);
+   if(bill)return `<td><input class="cell num grid-in" data-q="${esc(k)}" inputmode="numeric" value="${esc(st.qty[k]??'')}" aria-label="${esc(c+' size '+z+' quantity')}"><span class="mx-cell-stk">${it?'stk '+inr(stk[it.id]?.qty||0,0):'new'}</span></td>`;
+   return `<td class="c" style="text-align:center"><input type="checkbox" data-on="${esc(k)}" ${it||st.on[k]!==false?'checked':''} ${it?'disabled':''} aria-label="${esc(c+' size '+z)}"></td>`}).join('')}${bill?`<td class="c" data-rt="${esc(c)}"></td>`:''}</tr>`).join('')}</tbody>
+  ${bill?`<tfoot><tr><th>Total</th>${st.sizes.map(z=>`<td class="c" data-ct="${esc(z)}"></td>`).join('')}<td class="c" data-gt></td></tr></tfoot>`:''}</table>
+  <p class="hint">${bill?'Type the pieces for each colour and size. Enter moves to the next box. MRP changes are saved to the style.':'Ticked boxes become stock items. MRP and rates are saved for each size.'}</p>`;tot()};
+ const tot=()=>{if(!bill)return;let g=0,amt=0;const ct={};
+  for(const c of st.colours){let r=0;for(const z of st.sizes){const q=+($(`[data-q="${CSS.escape(c+'|'+z)}"]`,box)?.value)||0;r+=q;ct[z]=(ct[z]||0)+q;amt+=q*(+($(`[data-k="rate"][data-z="${CSS.escape(z)}"]`,box)?.value)||0)}const e=$(`[data-rt="${CSS.escape(c)}"]`,box);if(e)e.textContent=r?inr(r,0):'';g+=r}
+  for(const z of st.sizes){const e=$(`[data-ct="${CSS.escape(z)}"]`,box);if(e)e.textContent=ct[z]?inr(ct[z],0):''}
+  const ge=$('[data-gt]',box);if(ge)ge.textContent=g?inr(g,0):'';$('#swMsg').textContent=g?`${inr(g,0)} pieces · ₹${inr(amt)} before tax`:''};
+ const msg=t=>{$('#swMsg').textContent=t;$('#swMsg').style.color='var(--bad)'};
+ box.addEventListener('input',e=>{if(e.target.dataset.q!==undefined||e.target.dataset.k)tot()});
+ box.addEventListener('click',e=>{const tz=e.target.closest('[data-tz]'),tc=e.target.closest('[data-tc]'),fl=e.target.closest('[data-fill]');
+  if(tz||tc){collect();const v=(tz||tc).dataset[tz?'tz':'tc'];const arr=tz?st.sizes:st.colours;
+   if(arr.includes(v)){if(tz?st.colours.some(c=>hasSku(c,v)):st.sizes.some(z=>hasSku(v,z))){toast(`${v} already has stock items in this style, so it stays.`);return}arr.splice(arr.indexOf(v),1)}
+   else{arr.push(v);if(tz)st.sizes=sortVals('size',st.sizes)}draw();return}
+  if(fl){collect();const k=fl.dataset.fill;const first=st.sizes.map(z=>st[k][z]).find(x=>x!==''&&x!=null);if(first===undefined)return;for(const z of st.sizes)if(st[k][z]===''||st[k][z]==null)st[k][z]=first;draw()}});
+ const addVal=(inp,arr,isSize)=>{collect();for(const v of inp.value.split(',').map(x=>x.trim()).filter(Boolean))if(!arr.some(x=>lc(x)===lc(v)))arr.push(v);if(isSize)st.sizes=sortVals('size',st.sizes);inp.value='';draw()};
+ $('#swAddSize').onclick=()=>addVal($('#swNewSize'),st.sizes,true);$('#swAddCol').onclick=()=>addVal($('#swNewCol'),st.colours,false);
+ box.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName==='BUTTON')return;e.preventDefault();
+  if(e.target.id==='swNewSize'){$('#swAddSize').click();return}if(e.target.id==='swNewCol'){$('#swAddCol').click();return}
+  const all=$$('input:not([readonly]):not([disabled]),select',box).filter(x=>x.offsetParent!==null);const i=all.indexOf(e.target);if(all[i+1])all[i+1].focus();else $('#swOk').focus()});
+ $('#swNo').onclick=()=>root.innerHTML='';
+ $('#swOk').onclick=async()=>{collect();const d=Object.fromEntries($$('#swDet [name]').map(x=>[x.name,x.value.trim()]));
+  const code=(d.style||style).trim();if(!code){msg('Enter the style code.');$('#sw_style').focus();return}
+  if(itemByName(code)&&!styleFamily(code).length){msg('A single item already has this name. Use another style code.');return}
+  style=code;
+  if(!st.sizes.length||!st.colours.length){msg('Pick at least one size and one colour.');return}
+  const num=x=>x===''||x==null?'':+x;
+  const want=[];for(const c of st.colours)for(const z of st.sizes){const k=c+'|'+z;if(bill?(+st.qty[k]>0):(hasSku(c,z)||st.on[k]!==false))want.push([c,z,k])}
+  if(!want.length){msg(bill?'Type the pieces in at least one box.':'Tick at least one colour and size.');return}
+  if(bill){const noRate=[...new Set(want.filter(([,z])=>!(+st.rate[z]>0)).map(([,z])=>z))];if(noRate.length){msg('Enter the rate for size '+noRate.join(', ')+'.');return}}
+  $('#swOk').disabled=true;
+  const det={category:d.category||'',gender:d.gender||'Boys',fabric:d.fabric||'',hsn:d.hsn||'',gst:d.gst||'auto',...Object.fromEntries(customParams().map(c=>[c.key,d[c.key]||'']))};
+  for(const it of styleFamily(code)){const z=it.size;if(!st.sizes.includes(z)){if(JSON.stringify({...it,...det})!==JSON.stringify(it))await put('items',{...it,...det});continue}
+   const u={...it,...det};if(st.mrp[z]!=='')u.mrp=num(st.mrp[z]);
+   if(!bill){u.saleRate=num(st.rate[z]);u.purRate=num(st.prate[z])}else{const rk=sale?'saleRate':'purRate';if((it[rk]===''||it[rk]==null)&&st.rate[z]!=='')u[rk]=num(st.rate[z])}
+   if(JSON.stringify(u)!==JSON.stringify(it))await put('items',u)}
+  const made=[];
+  for(const [c,z] of want){if(skuOf(c,z))continue;let name=`${code} - ${c} - ${z}`;if(itemByName(name))name+=' #'+Math.random().toString(36).slice(2,5);
+   const it={id:uid('I'),name,style:code,colour:c,size:z,ageGroup:ageFromSize(z),unit:tpl.unit||'PCS',season:tpl.season||'All season',code:'',reorder:tpl.reorder??'',...det,
+    mrp:num(st.mrp[z]),saleRate:bill?(sale?num(st.rate[z]):''):num(st.rate[z]),purRate:bill?(sale?'':num(st.rate[z])):num(st.prate[z])};
+   await put('items',it);made.push(it)}
+  await rememberValues([...made,{...det,size:st.sizes[0],colour:st.colours[0]}]);refreshLists();
+  if(!bill){root.innerHTML='';toast(made.length?`Style ${code} saved · ${made.length} new size/colour items`:`Style ${code} saved`);onDone&&onDone(code);return}
+  const s2=stockAt('9999-12-31');const bt=($('#swBatch')?.value||'').trim();
+  const lines=want.map(([c,z,k])=>{const it=skuOf(c,z);let b=bt||(blk.lines||[]).find(x=>x.item===it.id)?.batch||'';
+   if(!b&&isOut){const e=Object.entries(s2[it.id]?.bt||{}).find(([x,q])=>x&&q>0);if(e)b=e[0]}
+   return{item:it.id,qty:+st.qty[k],rate:+st.rate[z]||0,batch:b}});
+  const nb={style:code,godown:$('#swGd')?.value||blk.godown||godowns()[0],batch:bt,disc:+($('#swDisc')?.value||0)||0,desc:($('#swDesc')?.value||'').trim(),gstSel:blk.gstSel||'auto',lines};
+  root.innerHTML='';onDone(nb)};
+ draw();
+ setTimeout(()=>{const first=isNew?$('#sw_style'):(bill?$('[data-q]',box):$('[data-k]',box));(first&&!first.readOnly?first:$('#swOk')).focus()},0)}
+
 function quickItem(pre,onSaved){const root=$('#modalRoot');const t=pre.template||{};const gs=String(t.gst??'auto');
  const fld=(id,name,label,val,extra='')=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" name="${name}" value="${esc(val??'')}" ${extra}></div>`;
- root.innerHTML=`<div class="modal-bg"><div class="modal wide" role="dialog" aria-modal="true"><h3>Create stock item</h3>
- <p class="hint">${t.id?'Details are copied from '+esc(t.name)+'. Check them and save.':'Fill in the basics. You can add more details later under Stock items.'}</p>
+ root.innerHTML=`<div class="modal-bg"><div class="modal wide" role="dialog" aria-modal="true"><h3>Create a single stock item</h3>
+ <p class="hint">For an item without sizes and colours. For a style with sizes and colours, use New style instead.</p>
  <form id="qif"><div class="form">
- ${fld('q_style','style','Style / design no.',pre.style,'required')}${fld('q_size','size','Size',pre.size,'list="dl-size"')}${fld('q_col','colour','Colour',pre.colour,'list="dl-colour"')}
- <div class="f w2"><label for="q_name">Item name (SKU)</label><input id="q_name" name="name" required></div>
+ <div class="f w2"><label for="q_name">Item name</label><input id="q_name" name="name" required value="${esc(pre.name||'')}"></div>
  ${fld('q_cat','category','Category',t.category,'list="dl-cat"')}
- <div class="f"><label for="q_gender">For</label><select id="q_gender" name="gender">${['Boys','Girls','Unisex'].map(x=>`<option ${t.gender===x?'selected':''}>${x}</option>`).join('')}</select></div>
- ${fld('q_fab','fabric','Fabric',t.fabric,'list="dl-fabric"')}${fld('q_hsn','hsn','HSN code',t.hsn,'list="dl-hsn"')}
+ ${fld('q_hsn','hsn','HSN code',t.hsn,'list="dl-hsn"')}
  <div class="f"><label for="q_gst">GST rate</label><select id="q_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${gs===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
- ${fld('q_pr','purRate','Purchase rate',pre.purRate??t.purRate,'inputmode="decimal"')}${fld('q_sr','saleRate','Selling rate',pre.saleRate??t.saleRate,'inputmode="decimal"')}${fld('q_mrp','mrp','MRP',t.mrp,'inputmode="decimal"')}
- ${customParams().map(c=>fld('q_'+c.key,c.key,esc(c.label),t[c.key],`list="dl-${c.key}"`)).join('')}
+ ${fld('q_pr','purRate','Purchase rate',pre.purRate,'inputmode="decimal"')}${fld('q_sr','saleRate','Selling rate',pre.saleRate,'inputmode="decimal"')}${fld('q_mrp','mrp','MRP','','inputmode="decimal"')}
  </div><div class="bar" style="justify-content:flex-end"><span class="hint" id="qiErr" style="margin-right:auto"></span><button class="btn" type="button" id="qiNo">Cancel</button><button class="btn pri" type="submit">Create item</button></div></form></div></div>`;
- const f=$('#qif');let touched=false;const auto=()=>{if(!touched)$('#q_name').value=[$('#q_style').value.trim(),$('#q_col').value.trim(),$('#q_size').value.trim()].filter(Boolean).join(' - ')};auto();
- $('#q_name').addEventListener('input',()=>touched=true);['q_style','q_col','q_size'].forEach(id=>$('#'+id).addEventListener('input',auto));
- $('#qiNo').onclick=()=>root.innerHTML='';
+ const f=$('#qif');$('#qiNo').onclick=()=>root.innerHTML='';
  f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));for(const k in d)d[k]=String(d[k]).trim();
-  if(itemByName(d.name)){$('#qiErr').textContent='An item with this name already exists.';return}
+  if(itemByName(d.name)||styleFamily(d.name).length){$('#qiErr').textContent='An item or style with this name already exists.';return}
   for(const k of ['purRate','saleRate','mrp'])d[k]=d[k]===''?'':+d[k];
-  const base={};for(const k of ['season','unit','reorder'])if(t[k]!==undefined)base[k]=t[k];
-  const it={unit:'PCS',season:'All season',...base,...d,ageGroup:ageFromSize(d.size)||t.ageGroup||'',code:'',id:uid('I')};
+  const it={unit:'PCS',season:'All season',gender:'Unisex',...d,code:'',id:uid('I')};
   await put('items',it);await rememberValues([it]);refreshLists();root.innerHTML='';toast('Item created: '+it.name);onSaved(it)};
- (pre.style?$('#q_size'):$('#q_style')).focus()}
+ $('#q_name').focus()}
 function readInv(type,f){
  const fd=Object.fromEntries(new FormData(f));const party=ledgerByName(fd.party);
- const lines=$$('#lines tr[data-row]').map(tr=>{const g=n=>$(`[name=${n}]`,tr)?.value||'';const it=resolveRow(tr);return{item:it?.id||'',_name:g('item').trim(),_size:g('size').trim(),_colour:g('colour').trim(),desc:g('desc').trim(),godown:g('godown'),batch:g('batch'),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:g('gstSel')}});
+ const lines=$$('#lines tr[data-row]').flatMap(rowLines);
  return{fd,party,lines}}
 function invAfter(type,v){
  const f=$('#vf');const isSale=type==='sales'||type==='creditnote';
- const recalc=()=>{const {fd,party,lines}=readInv(type,f);
-  const tmp=computeInv({type,pos:fd.pos,party:party?.id,ledger:fd.ledger,lines:lines.map(l=>({...l}))},{company:S.company,items:S.items});
-  const rows=$$('#lines tr[data-row]');
-  rows.forEach((tr,i)=>{const l=lines[i];const it=S.items[l.item];const qty=l.qty,taxable=r2(qty*l.rate*(1-l.disc/100));
-   let g=l.gstSel;if(g==='auto')g=(it&&it.gst!=='auto'&&it.gst!==''&&it.gst!=null)?+it.gst:autoGst(qty?taxable/qty:0);const tax=r2(taxable*g/100);
-   $('[data-c=taxable]',tr).textContent=l.item&&qty?inr(taxable):'';$('[data-c=tax]',tr).textContent=l.item&&qty?inr(tax)+' @'+g+'%':'';$('[data-c=amt]',tr).textContent=l.item&&qty?inr(taxable+tax):'';
-   const st=stockAt('9999-12-31')[l.item];const sh=$('[data-stk]',tr);let hh='';if(it)hh=esc(`${briefOf(it)} · in stock ${inr(st?.qty||0,0)}`);else if(!l._name)hh='';else{const fam=styleFamily(l._name);const mk=billCfg().quick?' <button class="btn sm" type="button" data-newitem>Create this item</button>':'';
-    if(fam.length){const zs=sortVals('size',[...new Set(fam.map(i=>i.size).filter(Boolean))]),cs=[...new Set(fam.map(i=>i.colour).filter(Boolean))];hh=(l._size||l._colour?`No ${esc(l._name)} in ${esc([l._colour,l._size].filter(Boolean).join(' / '))} yet.`:`Style ${esc(l._name)}: choose a size and colour.`)+` <span class="muted">Sizes ${esc(zs.join(', '))} · colours ${esc(cs.join(', '))}</span>`+(l._size||l._colour?mk:'')}
-    else hh=`“${esc(l._name)}” is not in your stock items.`+mk}
+ const recalc=()=>{const {fd,party,lines}=readInv(type,f);const ctx={company:S.company,items:S.items};
+  const tmp=computeInv({type,pos:fd.pos,party:party?.id,ledger:fd.ledger,lines:lines.map(l=>({...l}))},ctx);const stAll=stockAt('9999-12-31');
+  for(const tr of $$('#lines tr[data-row]')){const ls=rowLines(tr);const r=computeInv({type,pos:fd.pos,lines:ls.map(l=>({...l}))},ctx);const T=r.tot;const tax=T.cgst+T.sgst+T.igst;const has=T.qty>0;
+   const rates=[...new Set(r.lines.map(l=>l.gst))];
+   $('[data-c=taxable]',tr).textContent=has?inr(T.taxable):'';$('[data-c=tax]',tr).textContent=has?inr(tax)+(rates.length===1?' @'+rates[0]+'%':''):'';$('[data-c=amt]',tr).textContent=has?inr(T.taxable+tax):'';
+   if(tr.dataset.blk)continue;
+   const l=ls[0];const it=S.items[l.item];const st=stAll[l.item];const sh=$('[data-stk]',tr);let hh='';
+   if(it)hh=esc(`${briefOf(it)} · in stock ${inr(st?.qty||0,0)}`);
+   else if(l._name){const fam=styleFamily(l._name);hh=fam.length?`Style ${esc(l._name)} <button class="btn sm" type="button" data-openstyle>Open size × colour grid</button>`:`“${esc(l._name)}” is not in your items. <button class="btn sm" type="button" data-newstyle>New style (sizes × colours)</button>${billCfg().quick?' <button class="btn sm" type="button" data-newitem>Single item</button>':''}`}
    if(sh.dataset.h!==hh){sh.innerHTML=hh;sh.dataset.h=hh}
-   const bq=it&&l.batch?(st?.bt?.[l.batch]||0):null;const bh=$('[data-bstk]',tr);bh.textContent=bq===null?'':(VT[type].dir<0&&bq<l.qty?`only ${inr(bq,0)} in this lot`:`${inr(bq,0)} in lot`);bh.style.color=VT[type].dir<0&&bq!==null&&bq<l.qty?'var(--bad)':''});
+   const bq=it&&l.batch?(st?.bt?.[l.batch]||0):null;const bh=$('[data-bstk]',tr);bh.textContent=bq===null?'':(VT[type].dir<0&&bq<l.qty?`only ${inr(bq,0)} in this lot`:`${inr(bq,0)} in lot`);bh.style.color=VT[type].dir<0&&bq!==null&&bq<l.qty?'var(--bad)':''}
   const T=tmp.tot;$('#vtot').innerHTML=`<div>Taxable value</div><div>${inr(T.taxable)}</div>${T.inter?`<div>IGST</div><div>${inr(T.igst)}</div>`:`<div>CGST</div><div>${inr(T.cgst)}</div><div>SGST</div><div>${inr(T.sgst)}</div>`}<div>Round off</div><div>${inr(T.round)}</div><div class="big">Total (${inr(T.qty,0)} pcs)</div><div class="big">₹${inr(T.total)}</div>`;
   return{fd,party,lines,tmp}};
+ const ensureBlank=()=>{const rows=$$('#lines tr[data-row]');const last=rows[rows.length-1];if(!last||last.dataset.blk||$('[name=item]',last).value.trim())$('#lines').insertAdjacentHTML('beforeend',lineRow({}))};
+ const openBlk=(tr,b)=>styleWindow({mode:'bill',type,block:b},nb=>{tr.outerHTML=blockRow(nb);ensureBlank();formDirty=true;recalc();const rows=$$('#lines tr[data-row]');const nx=$('[name=item]',rows[rows.length-1]);nx&&nx.focus()});
  const partyChange=()=>{const p=ledgerByName($('#v_party').value);const info=$('#partyInfo');
   if(p){const b=balances('0000-01-01','9999-12-31')[p.id]?.cl||0;info.textContent=`${p.gstin?'GSTIN '+p.gstin:'Unregistered'}${p.state?' · '+STATE_NAME[p.state]:''} · balance ${drcr(b)}`;if(p.state&&!v)$('#v_pos').value=p.state;fillRef(p)}else info.textContent=$('#v_party').value?'No ledger with this name.':'';recalc()};
  const fillRef=p=>{const sel=$('#v_ref');if(!sel)return;const bills=billsFor(p.id,type==='creditnote'?'r':'p');sel.innerHTML='<option value="">Not linked</option>'+bills.map(b=>`<option value="${b.id}" ${v?.refBill===b.id?'selected':''}>${esc(b.no)} · ${fmtD(b.date)} · ₹${inr(b.amt)}</option>`).join('')};
  $('#v_party').addEventListener('change',partyChange);$('#v_party').addEventListener('input',()=>{if(ledgerByName($('#v_party').value))partyChange()});
- f.addEventListener('input',e=>{if(['item','size','colour'].includes(e.target.name)&&e.target.closest('tr[data-row]')){const tr=e.target.closest('tr');const nm=$('[name=item]',tr);const exact=itemByName(nm.value);
-  if(e.target.name==='item'&&exact){$('[name=size]',tr)&&($('[name=size]',tr).value=exact.size||'');$('[name=colour]',tr)&&($('[name=colour]',tr).value=exact.colour||'')}
-  let it=resolveRow(tr);if(e.target.name!=='item'){if(it&&nm.value!==it.name)nm.value=it.name;else if(!it&&exact&&exact.style)nm.value=exact.style}
-  const changedItem=(it?.id||'')!==(tr.dataset.item||'');tr.dataset.item=it?.id||'';if(it&&changedItem){const r=$('[name=rate]',tr);if(!r.value||r.dataset.auto){r.value=isSale?(it.saleRate||''):(it.purRate||'');r.dataset.auto='1'}$('[name=gstSel]',tr).value=(it.gst===undefined||it.gst===''||it.gst==='auto')?'auto':String(it.gst);const bi=$('[name=batch]',tr);bi.setAttribute('list','dlb-'+it.id);if(VT[type].dir<0&&!bi.value){const bt=stockAt('9999-12-31')[it.id]?.bt||{};const first=Object.entries(bt).find(([b,q])=>b&&q>0);if(first)bi.value=first[0]}}}if(e.target.name==='rate')delete e.target.dataset.auto;recalc()});
- f.addEventListener('change',recalc);
- f.addEventListener('click',e=>{const nb=e.target.closest('[data-newitem]');if(nb){const tr=nb.closest('tr');const nm=$('[name=item]',tr);const ex=itemByName(nm.value);const fam=styleFamily(ex?ex.style:nm.value);const tpl=ex||fam[0]||null;
-   quickItem({style:tpl?.style||nm.value.trim(),size:$('[name=size]',tr)?.value.trim()||'',colour:$('[name=colour]',tr)?.value.trim()||'',template:tpl,purRate:isSale?undefined:($('[name=rate]',tr).value||undefined),saleRate:isSale?($('[name=rate]',tr).value||undefined):undefined},it=>{nm.value=it.name;tr.dataset.item='';nm.dispatchEvent(new Event('input',{bubbles:true}));$('[name=qty]',tr).focus()});return}
+ f.addEventListener('input',e=>{if(e.target.name==='item'&&e.target.closest('tr[data-row]')){const tr=e.target.closest('tr');const it=itemByName(e.target.value);
+   if(it){const r=$('[name=rate]',tr);if(!r.value||r.dataset.auto){r.value=isSale?(it.saleRate||''):(it.purRate||'');r.dataset.auto='1'}$('[name=gstSel]',tr).value=(it.gst===undefined||it.gst===''||it.gst==='auto')?'auto':String(it.gst);const bi=$('[name=batch]',tr);bi.setAttribute('list','dlb-'+it.id);if(VT[type].dir<0&&!bi.value){const bt=stockAt('9999-12-31')[it.id]?.bt||{};const first=Object.entries(bt).find(([b,q])=>b&&q>0);if(first)bi.value=first[0]}}}
+  if(e.target.name==='rate')delete e.target.dataset.auto;recalc()});
+ f.addEventListener('change',e=>{if(e.target.name==='item'&&e.target.closest('tr[data-row]')){const tr=e.target.closest('tr');const nm=e.target.value.trim();if(nm&&!itemByName(nm)){const fam=styleFamily(nm);if(fam.length){openBlk(tr,{style:fam[0].style,godown:$('[name=godown]',tr)?.value,desc:$('[name=desc]',tr)?.value||''});return}}}recalc()});
+ f.addEventListener('click',e=>{const tr=e.target.closest('tr[data-row]');
+  if(e.target.closest('[data-openstyle]')){const nm=$('[name=item]',tr).value.trim();openBlk(tr,{style:styleFamily(nm)[0]?.style||nm});return}
+  if(e.target.closest('[data-newstyle]')){openBlk(tr,{style:$('[name=item]',tr).value.trim()});return}
+  if(e.target.closest('[data-editblk]')){openBlk(tr,JSON.parse(tr.dataset.blk));return}
+  if(e.target.closest('[data-newitem]')){const nm=$('[name=item]',tr);const rt=$('[name=rate]',tr).value||undefined;quickItem({name:nm.value.trim(),purRate:isSale?undefined:rt,saleRate:isSale?rt:undefined},it=>{nm.value=it.name;nm.dispatchEvent(new Event('input',{bubbles:true}));$('[name=qty]',tr).focus()});return}
   if(e.target.closest('[data-addrow]')){$('#lines').insertAdjacentHTML('beforeend',lineRow({}));const r=$$('#lines tr[data-row]').pop();$('[name=item]',r).focus()}
-  if(e.target.closest('[data-delrow]')){const rows=$$('#lines tr[data-row]');if(rows.length>1)e.target.closest('tr').remove();else $$('input',rows[0]).forEach(i=>i.value='');recalc()}});
+  if(e.target.closest('[data-delrow]')){tr.remove();ensureBlank();formDirty=true;recalc()}});
  if(v){partyChange()}else recalc();
- $$('#lines tr[data-row]').forEach(tr=>{const it=resolveRow(tr);tr.dataset.item=it?.id||''});
- $('#gridBtn').onclick=()=>gridEntry(type,rowsAdded=>{const rows=$$('#lines tr[data-row]');for(const r of rows)if(!$('[name=item]',r).value)r.remove();for(const l of rowsAdded)$('#lines').insertAdjacentHTML('beforeend',lineRow(l));if(!$$('#lines tr[data-row]').length)$('#lines').insertAdjacentHTML('beforeend',lineRow({}));formDirty=true;recalc()});
  $('#delV')&&($('#delV').onclick=()=>confirmBox('Delete this voucher?',`${VT[type].name} ${v.no} will be removed from your books and stock.`,'Delete',async()=>{await del('vouchers',v.id);toast('Voucher deleted');formDirty=false;go('daybook',{},false)}));
- f.onsubmit=async e=>{e.preventDefault();const {fd,party,lines}=recalc();const err=$('#vErr');err.textContent='';
+ f.onsubmit=async e=>{e.preventDefault();if($('#modalRoot').innerHTML)return;const {fd,party,lines}=recalc();const err=$('#vErr');err.textContent='';
   if(!party){err.textContent='Choose a party ledger that exists.';$('#v_party').focus();return}
-  const bad=lines.find(l=>l._name&&!l.item);if(bad){err.textContent=`“${[bad._name,bad._colour,bad._size].filter(Boolean).join(' / ')}” is not a stock item yet. Pick a size and colour, or press Create this item.`;return}
+  const bad=lines.find(l=>l._name&&!l.item);if(bad){err.textContent=`“${bad._name}” is not a style or item yet. Press New style or Single item under it.`;return}
   if(!lines.some(l=>l.item&&l.qty>0)){err.textContent='Add at least one item with a quantity.';return}
   const dup=Object.values(S.vouchers).find(x=>x.type===type&&x.no===fd.no.trim()&&x.id!==v?.id);if(dup){err.textContent='This number is already used. Change it.';return}
   const nn=nextNo(type,fd.date);
   const out={...(v||{}),id:v?.id||uid('V'),type,no:fd.no.trim(),date:fd.date,party:party.id,pos:fd.pos,ledger:fd.ledger,gstin:party.gstin||'',partyState:party.state||'',
    supInv:fd.supInv||'',supDate:fd.supDate||'',refBill:fd.refBill||'',reason:fd.reason||'',transporter:fd.transporter||'',lr:fd.lr||'',vehicle:fd.vehicle||'',ewb:fd.ewb||'',narr:fd.narr||'',
-   lines:lines.map(l=>({item:l.item,desc:l.desc||'',godown:l.godown,batch:l.batch,qty:l.qty,rate:l.rate,disc:l.disc,gstSel:l.gstSel})),created:v?.created||Date.now(),fy:fyOf(fd.date),seq:v?.seq||(fd.no.trim()===nn.no?nn.seq:0)};
+   lines:lines.filter(l=>l.item).map(l=>({item:l.item,desc:l.desc||'',godown:l.godown,batch:l.batch,qty:l.qty,rate:l.rate,disc:l.disc,gstSel:l.gstSel})),created:v?.created||Date.now(),fy:fyOf(fd.date),seq:v?.seq||(fd.no.trim()===nn.no?nn.seq:0)};
   if(isSale&&type==='sales'){const st=stockAt('9999-12-31');const short=out.lines.filter(l=>(st[l.item]?.qty||0)+(v?.lines?.filter(x=>x.item===l.item).reduce((a,x)=>a+x.qty,0)||0)<l.qty);if(short.length)toast('Note: '+short.length+' item(s) go below zero stock.')}
   computeInv(out,{company:S.company,items:S.items});
   await put('vouchers',out);formDirty=false;toast(`${VT[type].name} ${out.no} saved`);
@@ -945,7 +1051,7 @@ function itemFields(i){return `
  <div class="f"><label for="i_ro">Reorder level (pcs)</label><input id="i_ro" name="reorder" inputmode="numeric" value="${i.reorder??''}"></div>
  ${customParams().map(c=>`<div class="f"><label for="i_${c.key}">${esc(c.label)}</label><input id="i_${c.key}" name="${c.key}" list="dl-${c.key}" value="${esc(i[c.key])}"></div>`).join('')}`}
 VIEWS['item-form']={form:true,render:p=>{const i=p.id?S.items[p.id]:{gst:'auto',unit:'PCS',gender:'Boys'};if(!i)return head('Item not found','');
- return `${head(p.id?'Alter stock item':'Create stock item','One item is one style in one colour and one size. To create a full size set at once, use Size & colour set.','<button class="btn" type="button" id="newParam">New parameter</button>'+(p.id?`<button class="btn danger" type="button" id="delI">Delete</button>`:'<button class="btn" type="button" data-go="variants">Size &amp; colour set</button>'))}
+ return `${head(p.id?'Alter stock item':'Create stock item','For a style with sizes and colours, use Styles. Each colour and size of a style is one stock item.','<button class="btn" type="button" id="newParam">New parameter</button>'+(p.id?`<button class="btn danger" type="button" id="delI">Delete</button>`:'<button class="btn" type="button" data-go="variants">Styles (size × colour)</button>'))}
  <form id="itf" class="card" data-save data-enter><div class="form">${itemFields(i)}</div>
  <div class="sec-t">Opening stock</div><div class="form">
  <div class="f"><label for="i_oq">Quantity</label><input id="i_oq" name="opQty" inputmode="decimal" value="${i.opQty??''}"></div>
@@ -962,33 +1068,20 @@ VIEWS['item-form']={form:true,render:p=>{const i=p.id?S.items[p.id]:{gst:'auto',
   f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.name=d.name.trim();const ex=itemByName(d.name);if(ex&&ex.id!==i?.id){$('#iErr').textContent='An item with this name already exists.';return}
    for(const k of ['purRate','saleRate','mrp','reorder','opQty','opRate'])d[k]=d[k]===''?'':+d[k];
    await put('items',{...(i||{}),...d,id:i?.id||uid('I')});await rememberValues([d]);formDirty=false;toast('Item saved');if(hist.length&&hist[hist.length-1].view==='vch')back();else go('items',{},false)}}};
-VIEWS.variants={form:true,render:()=>`${head('Create a size & colour set','Make every size and colour of one style in one go. Each combination becomes its own stock item.')}
- <form id="vrf" class="card" data-save><div class="form">
- <div class="f"><label for="s_style">Style / design no.</label><input id="s_style" name="style" required placeholder="e.g. UT-TP-104"></div>
- <div class="f"><label for="s_cat">Category</label><input id="s_cat" name="category" list="dl-cat" required></div>
- <div class="f"><label for="s_gender">For</label><select id="s_gender" name="gender"><option>Boys</option><option>Girls</option><option>Unisex</option></select></div>
- <div class="f"><label for="s_fab">Fabric</label><input id="s_fab" name="fabric" list="dl-fabric"></div>
- <div class="f"><label for="s_hsn">HSN</label><input id="s_hsn" name="hsn" list="dl-hsn"></div>
- <div class="f"><label for="s_gst">GST rate</label><select id="s_gst" name="gst"><option value="auto">Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option></select></div>
- <div class="f"><label for="s_pr">Purchase rate</label><input id="s_pr" name="purRate" inputmode="decimal"></div>
- <div class="f"><label for="s_sr">Selling rate</label><input id="s_sr" name="saleRate" inputmode="decimal"></div>
- <div class="f"><label for="s_mrp">MRP</label><input id="s_mrp" name="mrp" inputmode="decimal"></div>
- <div class="f"><label for="s_ro">Reorder level per SKU</label><input id="s_ro" name="reorder" inputmode="numeric"></div>
- ${customParams().map(c=>`<div class="f"><label for="s_${c.key}">${esc(c.label)}</label><input id="s_${c.key}" name="${c.key}" list="dl-${c.key}"></div>`).join('')}
- <div class="f w2"><label for="s_col">Colours (comma separated)</label><input id="s_col" name="colours" placeholder="Navy, Grey Melange, Black" required></div></div>
- <div class="sec-t">Sizes</div><div class="chips" id="sizeChips">${LIST('size').map(s=>`<button type="button" class="chip" data-size="${s}">${s}</button>`).join('')}</div>
- <p class="hint" id="vrCount">Pick sizes and enter colours.</p>
- <div class="bar"><button class="btn pri" type="submit">Create items</button></div></form>`,
- after:()=>{refreshLists();const f=$('#vrf');const sizes=new Set();
-  const cnt=()=>{const cols=$('#s_col').value.split(',').map(s=>s.trim()).filter(Boolean);$('#vrCount').textContent=`${sizes.size} sizes × ${cols.length} colours = ${sizes.size*cols.length} items`};
-  $('#sizeChips').onclick=e=>{const b=e.target.closest('[data-size]');if(!b)return;b.classList.toggle('on');b.classList.contains('on')?sizes.add(b.dataset.size):sizes.delete(b.dataset.size);cnt()};$('#s_col').oninput=cnt;
-  f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const cols=d.colours.split(',').map(s=>s.trim()).filter(Boolean);if(!sizes.size){toast('Pick at least one size.');return}
-   let n=0,skip=0;const order=LIST('size');for(const c of cols)for(const s of order.filter(x=>sizes.has(x))){const name=`${d.style} - ${c} - ${s}`;if(itemByName(name)){skip++;continue}
-    await put('items',{id:uid('I'),name,style:d.style,category:d.category,gender:d.gender,fabric:d.fabric,hsn:d.hsn,gst:d.gst,colour:c,size:s,ageGroup:ageFromSize(s),unit:'PCS',season:'All season',purRate:d.purRate===''?'':+d.purRate,saleRate:d.saleRate===''?'':+d.saleRate,mrp:d.mrp===''?'':+d.mrp,reorder:d.reorder===''?'':+d.reorder,code:'',...Object.fromEntries(customParams().map(c=>[c.key,d[c.key]||'']))});n++}
-   await rememberValues(cols.map(c=>({...d,colour:c})));formDirty=false;toast(`${n} items created${skip?`, ${skip} already existed`:''}`);go('items',{q:d.style},false)}}};
+VIEWS.variants={render:p=>{const st=stockAt(P.to);const by={};for(const i of Object.values(S.items))if(i.style)(by[i.style]=by[i.style]||[]).push(i);const q=(p.q||'').toLowerCase();
+ const rows=Object.entries(by).filter(([k,a])=>!q||[k,a[0].category,a[0].fabric].join(' ').toLowerCase().includes(q)).sort((x,y)=>x[0].localeCompare(y[0],undefined,{numeric:true}));
+ return `${head('Styles','Each style has its own sizes, colours, and size-wise MRP and rates. Every colour and size becomes a stock item.','<button class="btn pri" type="button" id="newStyle">New style</button>')}
+ <div class="bar"><div class="f" style="flex-basis:280px"><label for="sq">Search</label><input id="sq" value="${esc(p.q||'')}" placeholder="Style code, product or fabric"></div></div>
+ <div class="tw"><table class="t"><thead><tr><th>Style</th><th>Product</th><th>For</th><th>Fabric</th><th>Sizes</th><th>Colours</th><th class="n">MRP</th><th class="n">In stock</th></tr></thead><tbody>
+ ${rows.map(([k,a])=>{const zs=sortVals('size',[...new Set(a.map(i=>i.size).filter(Boolean))]);const cs=[...new Set(a.map(i=>i.colour).filter(Boolean))];const m=a.map(i=>+i.mrp).filter(x=>x>0);const n=a.reduce((x,i)=>x+(st[i.id]?.qty||0),0);
+  return `<tr class="click" data-style="${esc(k)}"><td><b>${esc(k)}</b></td><td>${esc(a[0].category)}</td><td>${esc(a[0].gender)}</td><td>${esc(a[0].fabric)}</td><td>${esc(zs.join(', '))}</td><td>${esc(cs.join(', '))}</td><td class="n">${m.length?inr(Math.min(...m),0)+(Math.max(...m)!==Math.min(...m)?' – '+inr(Math.max(...m),0):''):''}</td><td class="n">${inr(n,0)}</td></tr>`}).join('')||'<tr><td colspan="8" class="empty">No styles yet. Press New style.</td></tr>'}</tbody></table></div>`},
+ after:(el,p)=>{refreshLists();$('#newStyle').onclick=()=>styleWindow({mode:'master',style:''},()=>render());$$('[data-style]').forEach(tr=>tr.onclick=()=>styleWindow({mode:'master',style:tr.dataset.style},()=>render()));
+  if(p.new){cur.p={...p,new:0};styleWindow({mode:'master',style:''},()=>render())}
+  let t;$('#sq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{cur.p={...p,q:e.target.value};render();const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)}}};
+
 VIEWS.items={render:p=>{const st=stockAt(P.to);const q=(p.q||'').toLowerCase();
  const list=Object.values(S.items).filter(i=>!q||[i.name,i.style,i.category,i.colour,i.size,i.code,...customParams().map(c=>i[c.key])].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
- return `${head('Stock items',`${list.length} items · stock as at ${fmtD(P.to)}`,`<button class="btn pri" type="button" data-go="item-form">Create item</button><button class="btn" type="button" data-go="variants">Size &amp; colour set</button>${exportBtn('stock-items')}`)}
+ return `${head('Stock items',`${list.length} items · stock as at ${fmtD(P.to)}`,`<button class="btn pri" type="button" data-go="item-form">Create item</button><button class="btn" type="button" data-go="variants">Styles (size × colour)</button>${exportBtn('stock-items')}`)}
  <div class="bar"><div class="f" style="flex-basis:280px"><label for="iq">Search</label><input id="iq" value="${esc(p.q||'')}" placeholder="Style, category, colour, size"></div></div>
  <div class="tw"><table class="t"><thead><tr><th>Item</th><th>Category</th><th>For</th><th>Size</th><th>Colour</th><th>Fabric</th>${customParams().map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>HSN</th><th>GST</th><th class="n">Sale rate</th><th class="n">MRP</th><th class="n">In stock</th></tr></thead><tbody>
  ${list.map(i=>`<tr class="click" data-go="item-form" data-p='${esc(JSON.stringify({id:i.id}))}'><td>${esc(i.name)}${i.sample?' <span class="pill">Sample</span>':''}</td><td>${esc(i.category)}</td><td>${esc(i.gender)}</td><td>${esc(i.size)}</td><td>${esc(i.colour)}</td><td>${esc(i.fabric)}</td>${customParams().map(c=>`<td>${esc(i[c.key])}</td>`).join('')}<td>${esc(i.hsn)}</td><td>${i.gst==='auto'||!i.gst?'Auto':i.gst+'%'}</td><td class="n">${amt(i.saleRate)}</td><td class="n">${amt(i.mrp)}</td><td class="n ${(st[i.id]?.qty||0)<=(+i.reorder||0)&&i.reorder?'neg':''}">${inr(st[i.id]?.qty||0,0)}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">No items yet.</td></tr>'}</tbody></table></div>`},
@@ -1239,7 +1332,7 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
  <div class="sec-t">Item parameters</div>
  <div class="form"><div class="f w4"><label for="st_cp">Extra item parameters (one per line)</label><textarea class="st-ta" style="min-height:70px" id="st_cp" name="customParams" rows="3" placeholder="Print&#10;Neck type&#10;Sleeve">${esc((c.customParams||[]).join('\n'))}</textarea><span class="hint">Each one becomes a field on every stock item, a dropdown list above, a filter on reports and an axis for the parameter matrix.</span></div></div>
  <div class="sec-t">Bill entry screen (sales and purchase)</div>
- <div class="chips">${box('size','Size under each item')}${box('colour','Colour under each item')}${box('desc','Description under each item')}${box('godown','Godown column')}${box('batch','Batch / lot column')}${box('disc','Discount column')}${box('quick','Offer “Create this item” for new items')}</div>
+ <div class="chips">${box('desc','Description on bill lines')}${box('godown','Godown column')}${box('batch','Batch / lot column')}${box('disc','Discount column')}${box('quick','Offer “Create this item” for new items')}</div>
  <div class="sec-t">Bill printing</div>
  <div class="form"><div class="f w4"><label>Item details printed on purchase and sale bills</label><div class="chips">${invParamOptions().map(([k,l])=>`<label class="chk"><input type="checkbox" name="invParams" value="${k}" ${(c.invParams||['category','size','colour','batch']).includes(k)?'checked':''}>${esc(l)}</label>`).join('')}</div><span class="hint">A description typed on a bill line always prints under the item.</span></div>
  <div class="f"><label for="st_lay">Show them as</label><select id="st_lay" name="invLayout"><option value="line" ${c.invLayout!=='columns'?'selected':''}>A line under each item</option><option value="columns" ${c.invLayout==='columns'?'selected':''}>Separate columns</option></select></div>
