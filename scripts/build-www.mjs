@@ -1,8 +1,9 @@
 // Builds www/ (used by the Windows app, the Android app and the web version) from src/app.html.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = p => path.join(root, 'src', p);
 const out = path.join(root, 'www');
 fs.rmSync(out, { recursive: true, force: true });
