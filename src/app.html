@@ -213,7 +213,8 @@ const VT={
  receipt:{name:'Receipt',key:'F6',pre:'R'},
  payment:{name:'Payment',key:'F5',pre:'PY'},
  contra:{name:'Contra',key:'F4',pre:'C',hint:'Cash ↔ bank'},
- journal:{name:'Journal',key:'F7',pre:'J'}
+ journal:{name:'Journal',key:'F7',pre:'J'},
+ production:{name:'Production',key:'1',pre:'PRD',prod:true,hint:'Fabric (kg) into pieces'}
 };
 const r2=n=>Math.round(((+n)||0)*100+Number.EPSILON*100)/100;
 var GST_RULE={limit:2500,lo:5,hi:18};
@@ -437,16 +438,18 @@ const godowns=()=>(S.company?.godowns?.length?S.company.godowns:['Main Location'
 function stockAt(to,strict){return M('stk'+to+(strict?'s':''),()=>{
  const R={};const g0=godowns()[0];
  for(const it of Object.values(S.items)){const q=+it.opQty||0;R[it.id]={qty:q,val:r2(q*(+it.opRate||0)),gd:{},bt:{}};if(q){R[it.id].gd[it.opGodown||g0]=q;R[it.id].bt[it.opBatch||'']=q}}
- for(const v of vSorted()){if(strict?v.date>=to:v.date>to)break;if(!VT[v.type]?.inv)continue;
+ for(const v of vSorted()){if(strict?v.date>=to:v.date>to)break;if(VT[v.type]?.prod){prodApply(v,R,g0);continue}if(!VT[v.type]?.inv)continue;
   for(const ln of v.lines||[]){const r=R[ln.item];if(!r)continue;const q=+ln.qty||0;const avg=r.qty>0?r.val/r.qty:(+S.items[ln.item]?.purRate||ln.rate||0);
    const gd=ln.godown||g0,bt=ln.batch||'';
    if(v.type==='purchase'){r.val+=ln.taxable;r.qty+=q;r.gd[gd]=(r.gd[gd]||0)+q;r.bt[bt]=(r.bt[bt]||0)+q}
    else if(v.type==='creditnote'){r.val+=avg*q;r.qty+=q;r.gd[gd]=(r.gd[gd]||0)+q;r.bt[bt]=(r.bt[bt]||0)+q}
    else{r.qty-=q;r.val=r.qty>0?r.val-avg*q:r.qty*avg;r.gd[gd]=(r.gd[gd]||0)-q;r.bt[bt]=(r.bt[bt]||0)-q}}}
- let total=0,pcs=0;for(const k in R){const r=R[k];r.val=r2(r.val);r.avg=r.qty?r.val/r.qty:0;total+=r.qty>0?r.val:0;pcs+=r.qty}
+ let total=0,pcs=0;for(const k in R){const r=R[k];r.val=r2(r.val);r.avg=r.qty?r.val/r.qty:0;total+=r.qty>0?r.val:0;if(!isFabric(S.items[k]))pcs+=r.qty}
  R.__total=r2(total);R.__pcs=pcs;return R})}
 function movements(from,to){return M('mv'+from+to,()=>{
- const R={};for(const v of vSorted()){if(v.date<from)continue;if(v.date>to)break;if(!VT[v.type]?.inv)continue;
+ const R={};for(const v of vSorted()){if(v.date<from)continue;if(v.date>to)break;
+  if(VT[v.type]?.prod){for(const fb of v.fabrics||[]){const r=R[fb.item]||(R[fb.item]={inQ:0,inV:0,outQ:0,outV:0});r.outQ+=+fb.kg||0}for(const ln of v.lines||[]){const r=R[ln.item]||(R[ln.item]={inQ:0,inV:0,outQ:0,outV:0});r.inQ+=+ln.qty||0}continue}
+  if(!VT[v.type]?.inv)continue;
   for(const ln of v.lines||[]){const r=R[ln.item]||(R[ln.item]={inQ:0,inV:0,outQ:0,outV:0});
    if(VT[v.type].dir>0){r.inQ+=ln.qty;r.inV+=ln.taxable}else{r.outQ+=ln.qty;r.outV+=ln.taxable}}}
  return R})}
@@ -481,6 +484,7 @@ const MENU=[
  {sec:'Banking & GST',items:[['N','Bank reconciliation','brs'],['G','GSTR-1','gstr1'],['3','GSTR-3B','gstr3b']]},
  {sec:'Accounts reports',items:[['B','Balance sheet','bs'],['P','Profit & loss','pl'],['T','Trial balance','tb'],['L','Ledger statement','lstmt'],['O','Outstandings','outstanding'],['R','Sales register','sreg'],['E','Purchase register','preg']]},
  {sec:'Inventory reports',items:[['S','Stock summary','stock'],['X','Parameter matrix','matrix'],['Q','Reorder alerts','reorder'],['W','Godown & batch','godown']]},
+ {sec:'Manufacturing',items:[['F','Fabrics (kg)','fabrics'],['1','Production entry','prod'],['2','Production report','prodreg'],['4','Fabric calculator','fabcalc']]},
  {sec:'Company',items:[['Y','Company & GST setup','company'],['J','Settings (F12)','settings'],['U','Import, export & backup','backup']]}
 ];
 let cur={view:'home',p:{}};const hist=[];
@@ -554,6 +558,7 @@ function refreshLists(){
  dl('dl-fabric',[...new Set([...LIST('fabric'),...Object.values(S.items).map(i=>i.fabric).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-colour',[...new Set([...LIST('colour'),...Object.values(S.items).map(i=>i.colour).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-size',[...new Set([...LIST('size'),...Object.values(S.items).map(i=>i.size).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ dl('dl-fabitems',fabricsAll().map(f=>`<option value="${esc(f.name)}">${kg3(stk[f.id]?.qty||0)} kg in stock</option>`).join(''));
  dl('dl-hsn',HSN.map(([c,d])=>`<option value="${c}">${esc(d)}</option>`).join(''));
  dl('dl-godown',godowns().map(g=>`<option value="${esc(g)}">`).join(''));
  dl('dl-styles',[...new Set(Object.values(S.items).map(i=>i.style).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join(''));
@@ -649,7 +654,7 @@ VIEWS.home={render:()=>{
  <div class="sec-t">Recent vouchers</div>${vchTable(recent)}`}};
 function vchTable(list){if(!list.length)return'<div class="card empty">No vouchers yet. Press F8 to record a sale or F9 for a purchase.</div>';
  return `<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Particulars</th><th>Type</th><th>No.</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>${list.map(v=>{
-  const pe=v.entries?.[0];const party=v.party?lname(v.party):(v.account?lname(v.account):(pe?lname(pe.l):''));
+  const pe=v.entries?.[0];const party=v.type==='production'?'Style '+(v.style||'')+' · '+kg3(v.tot?.kg)+' kg → '+inr(v.tot?.pcs||0,0)+' pcs':v.party?lname(v.party):(v.account?lname(v.account):(pe?lname(pe.l):''));
   const a=v.tot?.total||0;const isDr=(v.party&&(v.type==='sales'||v.type==='debitnote'))||v.type==='receipt'||v.type==='journal';
   return `<tr class="click" data-go="${VT[v.type]?.inv?'invoice':'vch'}" data-p='${esc(JSON.stringify(VT[v.type]?.inv?{id:v.id}:{type:v.type,id:v.id}))}'><td>${fmtD(v.date)}</td><td>${esc(party)}${v.sample?' <span class="pill">Sample</span>':''}</td><td>${esc(VT[v.type]?.name)}</td><td>${esc(v.no)}</td><td class="n">${isDr?inr(a):''}</td><td class="n">${isDr?'':inr(a)}</td></tr>`}).join('')}</tbody></table></div>`}
 
@@ -661,8 +666,9 @@ VIEWS['vch-types']={render:()=>`${head('Vouchers','Pick the kind of entry. The f
 VIEWS.vch={form:true,render:p=>{
  const type=p.type||'sales',t=VT[type];const v=p.id?S.vouchers[p.id]:null;
  if(p.id&&!v)return head('Voucher not found','It may have been deleted.');
+ if(t.prod)return VIEWS.prod.render(p);
  return t.inv?invForm(type,v):accForm(type,v)},
- after:(el,p)=>{refreshLists();const type=p.type||'sales';VT[type].inv?invAfter(type,p.id?S.vouchers[p.id]:null):accAfter(type,p.id?S.vouchers[p.id]:null);const f=$('main form input,main form select');f&&f.focus()}};
+ after:(el,p)=>{refreshLists();const type=p.type||'sales';if(VT[type].prod)return VIEWS.prod.after(el,p);VT[type].inv?invAfter(type,p.id?S.vouchers[p.id]:null):accAfter(type,p.id?S.vouchers[p.id]:null);const f=$('main form input,main form select');f&&f.focus()}};
 
 function invForm(type,v){
  const t=VT[type];const d=v?.date||todayISO();const nn=v?{no:v.no}:nextNo(type,d);
@@ -734,8 +740,8 @@ function styleWindow(o,onDone){
  const blk=o.block||{};let style=String(blk.style||o.style||'').trim();
  const lc=x=>String(x??'').trim().toLowerCase();const F=styleFamily(style);const isNew=!F.length;const tpl=F[0]||{};
  const skuOf=(c,z)=>styleFamily(style).find(i=>lc(i.colour)===lc(c)&&lc(i.size)===lc(z));
- const st={sizes:sortVals('size',[...new Set(F.map(i=>i.size).filter(Boolean))]),colours:[...new Set(F.map(i=>i.colour).filter(Boolean))],mrp:{},rate:{},prate:{},qty:{},on:{}};
- for(const z of st.sizes){const a=F.filter(i=>i.size===z);const pick=k=>{const x=a.find(i=>i[k]!==''&&i[k]!=null);return x?x[k]:''};st.mrp[z]=pick('mrp');st.rate[z]=bill&&!sale?pick('purRate'):pick('saleRate');st.prate[z]=pick('purRate')}
+ const st={gram:{},sizes:sortVals('size',[...new Set(F.map(i=>i.size).filter(Boolean))]),colours:[...new Set(F.map(i=>i.colour).filter(Boolean))],mrp:{},rate:{},prate:{},qty:{},on:{}};
+ for(const z of st.sizes){const a=F.filter(i=>i.size===z);const pick=k=>{const x=a.find(i=>i[k]!==''&&i[k]!=null);return x?x[k]:''};st.mrp[z]=pick('mrp');st.rate[z]=bill&&!sale?pick('purRate'):pick('saleRate');st.prate[z]=pick('purRate');st.gram[z]=pick('fabG')}
  if(!bill)for(const i of F)st.qty[i.colour+'|'+i.size]=i.opQty??'';
  if(bill)for(const l of blk.lines||[]){const it=S.items[l.item];if(!it)continue;st.qty[it.colour+'|'+it.size]=l.qty;st.rate[it.size]=l.rate}
  const stk=stockAt('9999-12-31');const bc=billCfg();const gs=String(tpl.gst??'auto');
@@ -769,11 +775,11 @@ function styleWindow(o,onDone){
  const draw=()=>{chips();
   if(!st.sizes.length||!st.colours.length){$('#swGrid').innerHTML='<p class="hint">Pick the sizes and colours of this style above.</p>';return}
   $('#swGrid').innerHTML=`<table class="t sgrid"><thead><tr><th>Colour \\ Size</th>${st.sizes.map(z=>`<th class="n">${esc(z)}</th>`).join('')}<th class="n">Total</th></tr>
-  ${rateRow('mrp','MRP')}${rateRow('rate',bill?(sale?'Sale rate':'Purchase rate'):'Sale rate')}${bill?'':rateRow('prate','Purchase rate')}</thead>
+  ${rateRow('mrp','MRP')}${rateRow('rate',bill?(sale?'Sale rate':'Purchase rate'):'Sale rate')}${bill?'':rateRow('prate','Purchase rate')+rateRow('gram','Fabric g / piece')}</thead>
   <tbody>${st.colours.map(c=>`<tr><th>${esc(c)}</th>${st.sizes.map(z=>{const k=c+'|'+z;const it=skuOf(c,z);
    return `<td><input class="cell num grid-in" data-q="${esc(k)}" inputmode="numeric" value="${esc(st.qty[k]??'')}" aria-label="${esc(c+' size '+z+' quantity')}"><span class="mx-cell-stk">${it?'stk '+inr(stk[it.id]?.qty||0,0):'new'}</span></td>`}).join('')}<td class="c" data-rt="${esc(c)}"></td></tr>`).join('')}</tbody>
   <tfoot><tr><th>Total</th>${st.sizes.map(z=>`<td class="c" data-ct="${esc(z)}"></td>`).join('')}<td class="c" data-gt></td></tr></tfoot></table>
-  <p class="hint">${bill?'Type the pieces for each colour and size. Enter moves to the next box. MRP changes are saved to the style.':'Type the opening stock (pieces) for each colour and size, or leave boxes blank. Every colour and size becomes a stock item, and MRP and rates are saved for each size.'}</p>`;tot()};
+  <p class="hint">${bill?'Type the pieces for each colour and size. Enter moves to the next box. MRP changes are saved to the style.':'Type the opening stock (pieces) for each colour and size, or leave boxes blank. Every colour and size becomes a stock item. MRP, rates and fabric grams per piece are saved for each size; the fabric calculator and production report use the grams.'}</p>`;tot()};
  const tot=()=>{const rk=bill?'rate':'prate';let g=0,amt=0;const ct={};
   for(const c of st.colours){let r=0;for(const z of st.sizes){const q=+($(`[data-q="${CSS.escape(c+'|'+z)}"]`,box)?.value)||0;r+=q;ct[z]=(ct[z]||0)+q;amt+=q*(+($(`[data-k="${rk}"][data-z="${CSS.escape(z)}"]`,box)?.value)||0)}const e=$(`[data-rt="${CSS.escape(c)}"]`,box);if(e)e.textContent=r?inr(r,0):'';g+=r}
   for(const z of st.sizes){const e=$(`[data-ct="${CSS.escape(z)}"]`,box);if(e)e.textContent=ct[z]?inr(ct[z],0):''}
@@ -804,12 +810,12 @@ function styleWindow(o,onDone){
   const det={category:d.category||'',gender:d.gender||'Boys',fabric:d.fabric||'',hsn:d.hsn||'',gst:d.gst||'auto',...Object.fromEntries(customParams().map(c=>[c.key,d[c.key]||'']))};
   for(const it of styleFamily(code)){const z=it.size;if(!st.sizes.includes(z)){if(JSON.stringify({...it,...det})!==JSON.stringify(it))await put('items',{...it,...det});continue}
    const u={...it,...det};if(st.mrp[z]!=='')u.mrp=num(st.mrp[z]);
-   if(!bill){u.saleRate=num(st.rate[z]);u.purRate=num(st.prate[z]);const oq=num(st.qty[it.colour+'|'+z]);u.opQty=oq;if(oq&&(u.opRate===''||u.opRate==null))u.opRate=num(st.prate[z]);if(oq&&!u.opGodown)u.opGodown=godowns()[0]}else{const rk=sale?'saleRate':'purRate';if((it[rk]===''||it[rk]==null)&&st.rate[z]!=='')u[rk]=num(st.rate[z])}
+   if(!bill){u.saleRate=num(st.rate[z]);u.purRate=num(st.prate[z]);u.fabG=num(st.gram[z]);const oq=num(st.qty[it.colour+'|'+z]);u.opQty=oq;if(oq&&(u.opRate===''||u.opRate==null))u.opRate=num(st.prate[z]);if(oq&&!u.opGodown)u.opGodown=godowns()[0]}else{const rk=sale?'saleRate':'purRate';if((it[rk]===''||it[rk]==null)&&st.rate[z]!=='')u[rk]=num(st.rate[z])}
    if(JSON.stringify(u)!==JSON.stringify(it))await put('items',u)}
   const made=[];
   for(const [c,z] of want){if(skuOf(c,z))continue;let name=`${code} - ${c} - ${z}`;if(itemByName(name))name+=' #'+Math.random().toString(36).slice(2,5);
    const it={id:uid('I'),name,style:code,colour:c,size:z,ageGroup:ageFromSize(z),unit:tpl.unit||'PCS',season:tpl.season||'All season',code:'',reorder:tpl.reorder??'',...det,
-    mrp:num(st.mrp[z]),saleRate:bill?(sale?num(st.rate[z]):''):num(st.rate[z]),purRate:bill?(sale?'':num(st.rate[z])):num(st.prate[z])};
+    mrp:num(st.mrp[z]),saleRate:bill?(sale?num(st.rate[z]):''):num(st.rate[z]),purRate:bill?(sale?'':num(st.rate[z])):num(st.prate[z]),fabG:bill?(styleFamily(code).find(i=>i.size===z&&+i.fabG>0)?.fabG??''):num(st.gram[z])};
    if(!bill){const oq=num(st.qty[c+'|'+z]);if(oq){it.opQty=oq;it.opRate=num(st.prate[z]);it.opGodown=godowns()[0];it.opBatch=''}}
    await put('items',it);made.push(it)}
   await rememberValues([...made,{...det,size:st.sizes[0],colour:st.colours[0]}]);refreshLists();
@@ -1043,7 +1049,7 @@ function itemFields(i){return `
  <div class="f"><label for="i_col">Colour</label><input id="i_col" name="colour" list="dl-colour" value="${esc(i.colour)}"></div>
  <div class="f"><label for="i_fab">Fabric</label><input id="i_fab" name="fabric" list="dl-fabric" value="${esc(i.fabric)}"></div>
  <div class="f"><label for="i_season">Season</label><select id="i_season" name="season">${['All season','Summer','Winter','Festive'].map(x=>`<option ${i.season===x?'selected':''}>${x}</option>`).join('')}</select></div>
- <div class="f"><label for="i_unit">Unit</label><select id="i_unit" name="unit">${['PCS','SET','DOZ','BOX'].map(x=>`<option ${(i.unit||'PCS')===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div class="f"><label for="i_unit">Unit</label><select id="i_unit" name="unit">${['PCS','SET','DOZ','BOX','KG','MTR'].map(x=>`<option ${(i.unit||'PCS')===x?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="f"><label for="i_hsn">HSN code</label><input id="i_hsn" name="hsn" list="dl-hsn" value="${esc(i.hsn)}"></div>
  <div class="f"><label for="i_gst">GST rate</label><select id="i_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${String(i.gst??'auto')===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
  <div class="f"><label for="i_pr">Purchase rate</label><input id="i_pr" name="purRate" inputmode="decimal" value="${i.purRate??''}"></div>
@@ -1315,6 +1321,184 @@ VIEWS.company={form:true,render:()=>{const sampleN=[...Object.values(S.ledgers),
    for(const v of vs){await del('vouchers',v.id);n++}for(const i of is){if(!Object.values(S.vouchers).some(v=>v.lines?.some(l=>l.item===i.id))){await del('items',i.id);n++}}
    for(const l of ls){if(!Object.values(S.vouchers).some(v=>v.entries?.some(e=>e.l===l.id))){await del('ledgers',l.id);n++}}toast(n+' sample records removed');render()}))}};
 
+/* ---------- manufacturing: fabric in kg into pieces ---------- */
+const isFabric=i=>i&&i.kind==='fabric';
+const fabricsAll=()=>Object.values(S.items).filter(isFabric).sort((a,b)=>a.name.localeCompare(b.name));
+const lcx=x=>String(x??'').trim().toLowerCase();
+const kg3=n=>(+n||0).toLocaleString('en-IN',{minimumFractionDigits:3,maximumFractionDigits:3});
+/* moves stock for one production entry: fabric (kg) out, pieces in; fabric cost goes to the pieces of the same colour, split by fabric per piece */
+function prodApply(v,R,g0){const cost={};const gd=v.godown||g0;
+ for(const fb of v.fabrics||[]){const r=R[fb.item];const q=+fb.kg||0;if(!r||!q)continue;const avg=r.qty>0?r.val/r.qty:(+S.items[fb.item]?.purRate||0);
+  r.qty-=q;r.val=r.qty>0?r.val-avg*q:r.qty*avg;r.gd[gd]=(r.gd[gd]||0)-q;const bt=fb.batch||'';r.bt[bt]=(r.bt[bt]||0)-q;const c=lcx(fb.colour);cost[c]=(cost[c]||0)+avg*q}
+ const L=(v.lines||[]).map(l=>{const it=S.items[l.item]||{};return{l,c:lcx(it.colour),w:(+l.qty||0)*(+it.fabG||1)}});const alloc=new Map();let left=0;
+ for(const [c,amt] of Object.entries(cost)){const grp=c?L.filter(x=>x.c===c):[];const W=grp.reduce((a,x)=>a+x.w,0);if(W>0)for(const x of grp)alloc.set(x,(alloc.get(x)||0)+amt*x.w/W);else left+=amt}
+ if(left){const W=L.reduce((a,x)=>a+x.w,0);if(W>0)for(const x of L)alloc.set(x,(alloc.get(x)||0)+left*x.w/W)}
+ for(const x of L){const r=R[x.l.item];if(!r)continue;const q=+x.l.qty||0;r.qty+=q;r.val+=(alloc.get(x)||0)+(+v.charge||0)*q;const bt=v.batch||'';r.gd[gd]=(r.gd[gd]||0)+q;r.bt[bt]=(r.bt[bt]||0)+q}}
+/* colour-wise figures of one production entry */
+function prodColours(v){const out={};const get=c=>out[c]||(out[c]={kg:0,pcs:0,plannedG:0,missingNorm:0,sizes:{}});
+ for(const fb of v.fabrics||[]){const it=S.items[fb.item];get(fb.colour||it?.colour||'Mixed').kg+=+fb.kg||0}
+ for(const l of v.lines||[]){const it=S.items[l.item]||{};const o=get(it.colour||'Mixed');const q=+l.qty||0;o.pcs+=q;o.sizes[it.size||'?']=(o.sizes[it.size||'?']||0)+q;if(+it.fabG>0)o.plannedG+=q*it.fabG;else if(q)o.missingNorm+=q}
+ return out}
+
+function fabricWindow(f,onDone){const root=$('#modalRoot');f=f||{};const isNew=!f.id;
+ const fld=(n,l,val,extra='')=>`<div class="f"><label for="fw_${n}">${l}</label><input id="fw_${n}" name="${n}" value="${esc(val??'')}" ${extra}></div>`;
+ root.innerHTML=`<div class="modal-bg"><div class="modal wide" role="dialog" aria-modal="true"><h3>${isNew?'New fabric':'Fabric '+esc(f.name)}</h3>
+ <p class="hint">Fabric is kept in kilograms. Buy it on a purchase bill (F9) by typing its name; the quantity there is in kg.</p>
+ <form id="fwF"><div class="form">
+ ${fld('fabric','Fabric type',f.fabric,'list="dl-fabric" required placeholder="e.g. Loopknit Lycra"')}${fld('gsm','GSM',f.gsm,'inputmode="numeric" placeholder="e.g. 220"')}${fld('colour','Colour',f.colour,'list="dl-colour" placeholder="e.g. Navy"')}
+ <div class="f w2"><label for="fw_name">Name</label><input id="fw_name" name="name" required value="${esc(f.name||'')}"></div>
+ ${fld('purRate','Rate per kg (₹)',f.purRate,'inputmode="decimal"')}${fld('hsn','HSN code',f.hsn??'6006')}
+ <div class="f"><label for="fw_gst">GST rate</label><select id="fw_gst" name="gst">${['5','12','18','0'].map(g=>`<option value="${g}" ${String(f.gst??'5')===g?'selected':''}>${g}%</option>`).join('')}</select></div>
+ ${fld('opQty','Opening stock (kg)',f.opQty,'inputmode="decimal"')}${fld('opBatch','Opening lot / roll no.',f.opBatch)}
+ </div><div class="bar" style="justify-content:flex-end"><span class="hint" id="fwErr" style="margin-right:auto"></span>${isNew?'':'<button class="btn danger" type="button" id="fwDel">Delete</button>'}<button class="btn" type="button" id="fwNo">Cancel</button><button class="btn pri" type="submit">Save fabric</button></div></form></div></div>`;
+ let touched=!isNew;const auto=()=>{if(!touched)$('#fw_name').value=[$('#fw_fabric').value.trim(),$('#fw_gsm').value.trim()?$('#fw_gsm').value.trim()+' GSM':'',$('#fw_colour').value.trim()].filter(Boolean).join(' ')};
+ $('#fw_name').addEventListener('input',()=>touched=true);['fw_fabric','fw_gsm','fw_colour'].forEach(id=>$('#'+id).addEventListener('input',auto));
+ $('#fwNo').onclick=()=>root.innerHTML='';
+ $('#fwDel')&&($('#fwDel').onclick=async()=>{if(Object.values(S.vouchers).some(v=>(v.lines||[]).some(l=>l.item===f.id)||(v.fabrics||[]).some(x=>x.item===f.id))){$('#fwErr').textContent='This fabric is used in bills or production and cannot be deleted.';return}await del('items',f.id);root.innerHTML='';toast('Fabric deleted');render()});
+ $('#fwF').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));for(const k in d)d[k]=String(d[k]).trim();
+  const ex=itemByName(d.name);if(ex&&ex.id!==f.id){$('#fwErr').textContent='An item with this name already exists.';return}
+  const it={...f,...d,id:f.id||uid('I'),kind:'fabric',unit:'KG',category:'Fabric',gender:'',purRate:d.purRate===''?'':+d.purRate,opQty:d.opQty===''?'':+d.opQty,opRate:d.opQty===''?'':(+d.purRate||+f.opRate||0),opGodown:f.opGodown||godowns()[0]};
+  await put('items',it);await rememberValues([{fabric:it.fabric,colour:it.colour}]);refreshLists();root.innerHTML='';toast('Fabric saved');onDone&&onDone(it)};
+ $('#fw_fabric').focus()}
+
+VIEWS.fabrics={render:()=>{const st=stockAt(P.to);const list=fabricsAll();let tk=0,tv=0;
+ return `${head('Fabrics','Fabric stock in kilograms. Buy it on a purchase bill (F9); use it in a Production entry to turn it into pieces.','<button class="btn pri" type="button" id="newFab">New fabric</button><button class="btn" type="button" data-go="prod">Production entry</button>')}
+ <div class="tw"><table class="t"><thead><tr><th>Fabric</th><th>Type</th><th class="n">GSM</th><th>Colour</th><th class="n">Rate / kg</th><th class="n">In stock (kg)</th><th class="n">Value</th></tr></thead><tbody>
+ ${list.map(f=>{const s=st[f.id]||{};tk+=s.qty||0;tv+=s.qty>0?s.val:0;return `<tr class="click" data-fab="${f.id}"><td>${esc(f.name)}</td><td>${esc(f.fabric)}</td><td class="n">${esc(f.gsm||'')}</td><td>${esc(f.colour)}</td><td class="n">${amt(f.purRate)}</td><td class="n">${kg3(s.qty)}</td><td class="n">${inr(s.qty>0?s.val:0)}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">No fabrics yet. Press New fabric.</td></tr>'}
+ ${list.length?`<tr class="tot"><td colspan="5">Total</td><td class="n">${kg3(tk)}</td><td class="n">${inr(tv)}</td></tr>`:''}</tbody></table></div>`},
+ after:()=>{$('#newFab').onclick=()=>fabricWindow(null,()=>render());$$('[data-fab]').forEach(tr=>tr.onclick=()=>fabricWindow(S.items[tr.dataset.fab],()=>render()))}};
+
+/* ---------- production entry ---------- */
+function prodFabRow(f={}){const it=S.items[f.item];
+ return `<tr data-frow><td><input class="cell" name="fab" list="dl-fabitems" autocomplete="off" value="${esc(it?.name||'')}" placeholder="Fabric name" style="min-width:240px"><div class="hint" data-fh></div></td>
+ <td><input class="cell" name="fcol" list="dl-colour" value="${esc(f.colour??it?.colour??'')}" style="width:130px"></td>
+ <td><input class="cell num" name="kg" inputmode="decimal" value="${f.kg??''}" style="width:90px"></td>
+ <td><input class="cell" name="fbatch" value="${esc(f.batch||'')}" placeholder="Roll / lot" style="width:100px"></td>
+ <td class="c" data-fr></td><td><button class="btn sm" type="button" data-delf aria-label="Remove fabric">×</button></td></tr>`}
+VIEWS.prod={form:true,render:p=>{const v=p.id?S.vouchers[p.id]:null;if(p.id&&!v)return head('Production entry not found','');
+ const d=v?.date||todayISO();const nn=v?{no:v.no}:nextNo('production',d);
+ return `${head((v?'Alter ':'')+'Production entry','Fabric used in kg and the pieces it made, colour by colour.',v?'<button class="btn danger" type="button" id="delP">Delete</button>':'<button class="btn" type="button" data-go="fabcalc">Fabric calculator</button>')}
+ <form id="pf" class="card" data-save>
+ <div class="form">
+  <div class="f"><label for="p_no">Entry no.</label><input id="p_no" name="no" value="${esc(nn.no)}" required></div>
+  <div class="f"><label for="p_date">Date</label><input id="p_date" name="date" type="date" value="${d}" required></div>
+  <div class="f"><label for="p_style">Style</label><input id="p_style" name="style" list="dl-styles" autocomplete="off" required value="${esc(v?.style||'')}" placeholder="e.g. 9018"></div>
+  <div class="f"><label for="p_lot">Lot / batch no. of pieces</label><input id="p_lot" name="batch" value="${esc(v?.batch||'')}"></div>
+  <div class="f"><label for="p_gd">Godown</label><input id="p_gd" name="godown" list="dl-godown" value="${esc(v?.godown||godowns()[0])}"></div>
+  <div class="f"><label for="p_ch">Making cost per piece (₹, optional)</label><input id="p_ch" name="charge" inputmode="decimal" value="${v?.charge||''}"><span class="hint">Cutting, stitching, printing. Added to the cost of the pieces.</span></div>
+ </div>
+ <div class="sec-t">Fabric used</div>
+ <div class="tw"><table class="t lines"><thead><tr><th>Fabric</th><th>Colour</th><th class="n">Kg used</th><th>Roll / lot</th><th class="n">Stock left</th><th></th></tr></thead><tbody id="pfab">${(v?.fabrics?.length?v.fabrics:[{}]).map(prodFabRow).join('')}</tbody></table></div>
+ <div class="bar"><button class="btn sm" type="button" id="addFab">Add fabric</button><button class="btn sm" type="button" id="newFabP">New fabric</button></div>
+ <div class="sec-t">Pieces made</div><div id="pgrid"><p class="hint">Choose the style to see its colours and sizes.</p></div>
+ <div class="sec-t">Colour-wise result</div><div id="psum"></div>
+ <div class="form" style="margin-top:10px"><div class="f w4"><label for="p_narr">Narration</label><textarea id="p_narr" name="narr" rows="2">${esc(v?.narr)}</textarea></div></div>
+ <div class="bar"><button class="btn pri" type="submit">Save production <span style="opacity:.7">Ctrl+S</span></button><span class="hint" id="pErr"></span></div></form>`},
+ after:(el,p)=>{refreshLists();const v=p.id?S.vouchers[p.id]:null;const f=$('#pf');const stk=stockAt('9999-12-31');
+  const qty={};for(const l of v?.lines||[]){const it=S.items[l.item];if(it)qty[it.colour+'|'+it.size]=l.qty}
+  let sizes=[],colours=[];const extraCols=new Set();
+  const readQ=()=>{for(const i of $$('[data-q]',f))qty[i.dataset.q]=i.value.trim()};
+  const fabRows=()=>$$('#pfab tr[data-frow]').map(tr=>{const it=itemByName($('[name=fab]',tr).value.trim());return{tr,it,colour:$('[name=fcol]',tr).value.trim(),kg:+$('[name=kg]',tr).value||0,batch:$('[name=fbatch]',tr).value.trim(),name:$('[name=fab]',tr).value.trim()}});
+  const drawGrid=()=>{readQ();const fam=styleFamily($('#p_style').value);
+   if(!fam.length){$('#pgrid').innerHTML=`<p class="hint">${$('#p_style').value.trim()?'No style with this code. Create it under Styles first.':'Choose the style to see its colours and sizes.'}</p>`;sizes=[];colours=[];summ();return}
+   sizes=sortVals('size',[...new Set(fam.map(i=>i.size).filter(Boolean))]);const fc=fabRows().map(r=>r.colour).filter(Boolean);
+   colours=[...new Set([...fam.map(i=>i.colour).filter(Boolean),...fc,...extraCols])];
+   const norm=z=>{const x=fam.find(i=>i.size===z&&+i.fabG>0);return x?+x.fabG:0};
+   $('#pgrid').innerHTML=`<div class="tw"><table class="t sgrid"><thead><tr><th>Colour \\ Size</th>${sizes.map(z=>`<th class="n">${esc(z)}</th>`).join('')}<th class="n">Pieces</th></tr>
+    <tr class="pr"><th>Fabric g / piece</th>${sizes.map(z=>`<td class="c">${norm(z)||'<span class="muted">—</span>'}</td>`).join('')}<td></td></tr></thead>
+    <tbody>${colours.map(c=>`<tr><th>${esc(c)}</th>${sizes.map(z=>{const k=c+'|'+z;const it=fam.find(i=>lcx(i.colour)===lcx(c)&&lcx(i.size)===lcx(z));return `<td><input class="cell num grid-in" data-q="${esc(k)}" inputmode="numeric" value="${esc(qty[k]??'')}" aria-label="${esc(c+' size '+z)}"><span class="mx-cell-stk">${it?'stk '+inr(stk[it.id]?.qty||0,0):'new'}</span></td>`}).join('')}<td class="c" data-rt="${esc(c)}"></td></tr>`).join('')}</tbody>
+    <tfoot><tr><th>Total</th>${sizes.map(z=>`<td class="c" data-ct="${esc(z)}"></td>`).join('')}<td class="c" data-gt></td></tr></tfoot></table></div>
+    <div class="bar"><input id="pNewCol" class="cell" list="dl-colour" placeholder="Another colour" style="width:160px"><button class="btn sm" type="button" id="pAddCol">Add colour</button>${sizes.some(z=>!norm(z))?'<span class="hint">Set “Fabric g / piece” for each size on the style (Styles screen) to see planned kg and variance.</span>':''}</div>`;
+   $('#pAddCol').onclick=()=>{const x=$('#pNewCol').value.trim();if(x){extraCols.add(x);drawGrid()}};summ()};
+  const summ=()=>{readQ();const fam=styleFamily($('#p_style').value);const fr=fabRows();
+   for(const r of fr){const s=r.it?stk[r.it.id]:null;const h=$('[data-fh]',r.tr);h.textContent=r.it?(isFabric(r.it)?`${r.it.fabric||''}${r.it.gsm?' · '+r.it.gsm+' GSM':''} · ₹${inr(r.it.purRate||0)}/kg`:'This is not a fabric item.'):(r.name?'No fabric with this name. Press New fabric.':'');
+    const left=s?(s.qty+(v?.fabrics||[]).filter(x=>x.item===r.it.id).reduce((a,x)=>a+(+x.kg||0),0)-r.kg):null;const fe=$('[data-fr]',r.tr);fe.textContent=left===null?'':kg3(left)+' kg';fe.style.color=left!==null&&left<0?'var(--bad)':''}
+   const lines=[];for(const c of colours)for(const z of sizes){const q=+qty[c+'|'+z]||0;if(q)lines.push({c,z,q,it:fam.find(i=>lcx(i.colour)===lcx(c)&&lcx(i.size)===lcx(z))})}
+   let g=0;const ct={};for(const c of colours){let r=0;for(const z of sizes){const q=+qty[c+'|'+z]||0;r+=q;ct[z]=(ct[z]||0)+q}const e=$(`[data-rt="${CSS.escape(c)}"]`,f);if(e)e.textContent=r?inr(r,0):'';g+=r}
+   for(const z of sizes){const e=$(`[data-ct="${CSS.escape(z)}"]`,f);if(e)e.textContent=ct[z]?inr(ct[z],0):''}const ge=$('[data-gt]',f);if(ge)ge.textContent=g?inr(g,0):'';
+   const C={};const gc=c=>C[c]||(C[c]={kg:0,cost:0,pcs:0,pg:0,miss:0});
+   for(const r of fr){if(!r.kg)continue;const o=gc(r.colour||'Mixed');o.kg+=r.kg;o.cost+=r.kg*(stk[r.it?.id]?.avg||+r.it?.purRate||0)}
+   const normOf=(z)=>{const x=fam.find(i=>i.size===z&&+i.fabG>0);return x?+x.fabG:0};
+   for(const l of lines){const o=gc(l.c);o.pcs+=l.q;const n=normOf(l.z);if(n)o.pg+=l.q*n;else o.miss+=l.q}
+   const ch=+$('#p_ch').value||0;let T={kg:0,pcs:0,pg:0,cost:0};
+   const rows=Object.entries(C).map(([c,o])=>{T.kg+=o.kg;T.pcs+=o.pcs;T.pg+=o.pg;T.cost+=o.cost+ch*o.pcs;const act=o.pcs?o.kg*1000/o.pcs:0;const plan=o.pg/1000;const vr=plan&&!o.miss?(o.kg-plan)/plan*100:null;
+    return `<tr><td>${esc(c)}</td><td class="n">${kg3(o.kg)}</td><td class="n">${inr(o.pcs,0)}</td><td class="n">${o.pcs&&o.kg?inr(act,0)+' g':''}</td><td class="n">${plan&&!o.miss?kg3(plan):''}</td><td class="n ${vr>0?'neg':''}">${vr===null?'':(vr>0?'+':'')+vr.toFixed(1)+'%'}</td><td class="n">${o.pcs&&(o.cost||ch)?inr((o.cost+ch*o.pcs)/o.pcs):''}</td></tr>`});
+   $('#psum').innerHTML=rows.length?`<div class="tw"><table class="t"><thead><tr><th>Colour</th><th class="n">Fabric used (kg)</th><th class="n">Pieces made</th><th class="n">Fabric per piece</th><th class="n">Planned kg</th><th class="n">Extra used</th><th class="n">Cost per piece</th></tr></thead><tbody>${rows.join('')}
+    <tr class="tot"><td>Total</td><td class="n">${kg3(T.kg)}</td><td class="n">${inr(T.pcs,0)}</td><td class="n">${T.pcs&&T.kg?inr(T.kg*1000/T.pcs,0)+' g':''}</td><td class="n">${T.pg?kg3(T.pg/1000):''}</td><td></td><td class="n">${T.pcs?inr(T.cost/T.pcs):''}</td></tr></tbody></table></div>
+    <p class="hint">${T.pcs&&T.kg?`${kg3(T.kg)} kg of fabric made ${inr(T.pcs,0)} pieces.`:''} Cost per piece is an estimate from the fabric's average rate${ch?' plus making cost':''}. Fabric of a colour is charged to the pieces of that colour.</p>`:'<p class="hint">Enter the fabric used and the pieces made.</p>';
+   return{fr,lines,T}};
+  $('#p_style').addEventListener('change',drawGrid);$('#p_style').addEventListener('input',()=>{if(styleFamily($('#p_style').value).length)drawGrid()});
+  f.addEventListener('input',e=>{if(e.target.name==='fab'){const tr=e.target.closest('tr');const it=itemByName(e.target.value.trim());if(it&&isFabric(it)&&!$('[name=fcol]',tr).value)$('[name=fcol]',tr).value=it.colour||''}
+   if(e.target.name==='fcol'||e.target.name==='fab'){const known=new Set(colours.map(lcx));if(fabRows().some(r=>r.colour&&!known.has(lcx(r.colour)))&&sizes.length){drawGrid();return}}summ()});
+  $('#addFab').onclick=()=>{$('#pfab').insertAdjacentHTML('beforeend',prodFabRow({}));$$('#pfab [name=fab]').pop().focus()};
+  $('#newFabP').onclick=()=>fabricWindow(null,it=>{const empty=fabRows().find(r=>!r.name);const tr=empty?empty.tr:($('#pfab').insertAdjacentHTML('beforeend',prodFabRow({})),$$('#pfab tr[data-frow]').pop());$('[name=fab]',tr).value=it.name;$('[name=fcol]',tr).value=it.colour||'';$('[name=kg]',tr).focus();summ()});
+  f.addEventListener('click',e=>{const d=e.target.closest('[data-delf]');if(d){const rows=$$('#pfab tr[data-frow]');if(rows.length>1)d.closest('tr').remove();else $$('input',rows[0]).forEach(i=>i.value='');summ()}});
+  $('#delP')&&($('#delP').onclick=()=>confirmBox('Delete this production entry?',`${v.no} will be removed, and its fabric and pieces taken out of stock.`,'Delete',async()=>{await del('vouchers',v.id);formDirty=false;toast('Production entry deleted');go('prodreg',{},false)}));
+  drawGrid();
+  f.onsubmit=async e=>{e.preventDefault();const err=$('#pErr');err.textContent='';const fd=Object.fromEntries(new FormData(f));const {fr,lines,T}=summ();
+   const fam=styleFamily(fd.style);if(!fam.length){err.textContent='Choose a style that exists.';return}
+   const badF=fr.find(r=>r.name&&(!r.it||!isFabric(r.it)));if(badF){err.textContent=`“${badF.name}” is not a fabric. Pick one from the list or press New fabric.`;return}
+   const fabs=fr.filter(r=>r.it&&r.kg>0);if(!fabs.length){err.textContent='Enter the fabric used, in kg.';return}
+   if(!lines.length){err.textContent='Enter the pieces made.';return}
+   const dup=Object.values(S.vouchers).find(x=>x.type==='production'&&x.no===fd.no.trim()&&x.id!==v?.id);if(dup){err.textContent='This number is already used.';return}
+   const tpl=fam[0];const made=[];
+   for(const l of lines){if(l.it)continue;let name=`${tpl.style} - ${l.c} - ${l.z}`;if(itemByName(name))name+=' #'+Math.random().toString(36).slice(2,5);const sib=fam.find(i=>i.size===l.z)||tpl;
+    const it={id:uid('I'),name,style:tpl.style,colour:l.c,size:l.z,ageGroup:ageFromSize(l.z),unit:tpl.unit||'PCS',season:tpl.season||'All season',code:'',category:tpl.category,gender:tpl.gender,fabric:tpl.fabric,hsn:tpl.hsn,gst:tpl.gst,mrp:sib.mrp??'',saleRate:sib.saleRate??'',purRate:sib.purRate??'',fabG:sib.fabG??'',...Object.fromEntries(customParams().map(c=>[c.key,tpl[c.key]||'']))};
+    await put('items',it);made.push(it);l.it=it}
+   if(made.length)await rememberValues(made);
+   const nn=nextNo('production',fd.date);
+   const out={...(v||{}),id:v?.id||uid('V'),type:'production',no:fd.no.trim(),date:fd.date,style:tpl.style,batch:fd.batch.trim(),godown:fd.godown||godowns()[0],charge:+fd.charge||0,narr:fd.narr||'',
+    fabrics:fabs.map(r=>({item:r.it.id,colour:r.colour||r.it.colour||'',kg:r.kg,batch:r.batch})),lines:lines.map(l=>({item:l.it.id,qty:l.q})),rows:[],entries:[],party:'',
+    tot:{kg:Math.round(T.kg*1000)/1000,pcs:T.pcs,total:r2(T.cost)},created:v?.created||Date.now(),fy:fyOf(fd.date),seq:v?.seq||(fd.no.trim()===nn.no?nn.seq:0)};
+   await put('vouchers',out);formDirty=false;toast(`Production ${out.no} saved: ${kg3(out.tot.kg)} kg into ${inr(out.tot.pcs,0)} pieces`);go('prodreg',{},false)};
+ }};
+
+/* ---------- production report ---------- */
+VIEWS.prodreg={render:p=>{const list=vSorted().filter(v=>v.type==='production'&&v.date>=P.from&&v.date<=P.to);const by={};const rows=[];
+ for(const v of list){const C=prodColours(v);for(const [c,o] of Object.entries(C)){const k=v.style+'|'+c;const b=by[k]||(by[k]={style:v.style,c,kg:0,pcs:0,pg:0,miss:0,sizes:{}});b.kg+=o.kg;b.pcs+=o.pcs;b.pg+=o.plannedG;b.miss+=o.missingNorm;for(const [z,q] of Object.entries(o.sizes))b.sizes[z]=(b.sizes[z]||0)+q;
+   rows.push(`<tr class="click" data-go="prod" data-p='${esc(JSON.stringify({id:v.id}))}'><td>${fmtD(v.date)}</td><td>${esc(v.no)}</td><td>${esc(v.style)}</td><td>${esc(v.batch||'')}</td><td>${esc(c)}</td><td class="n">${kg3(o.kg)}</td><td class="n">${inr(o.pcs,0)}</td><td class="n">${o.pcs&&o.kg?inr(o.kg*1000/o.pcs,0)+' g':''}</td><td>${esc(sortVals('size',Object.keys(o.sizes)).map(z=>z+' × '+o.sizes[z]).join(', '))}</td></tr>`)}}
+ const sum=Object.values(by).sort((a,b)=>String(a.style).localeCompare(String(b.style),undefined,{numeric:true})||a.c.localeCompare(b.c));
+ const T=sum.reduce((a,b)=>({kg:a.kg+b.kg,pcs:a.pcs+b.pcs}),{kg:0,pcs:0});
+ return `${head('Production report',periodSub()+` · ${list.length} entries`,'<button class="btn pri" type="button" data-go="prod">Production entry</button>'+exportBtn('production'))}
+ <div class="sec-t">Style and colour summary</div>
+ <div class="tw"><table class="t"><thead><tr><th>Style</th><th>Colour</th><th class="n">Fabric used (kg)</th><th class="n">Pieces made</th><th class="n">Fabric per piece</th><th class="n">Planned kg</th><th class="n">Extra used</th><th>Sizes</th></tr></thead><tbody>
+ ${sum.map(b=>{const plan=b.pg/1000;const vr=plan&&!b.miss?(b.kg-plan)/plan*100:null;return `<tr><td>${esc(b.style)}</td><td>${esc(b.c)}</td><td class="n">${kg3(b.kg)}</td><td class="n">${inr(b.pcs,0)}</td><td class="n">${b.pcs&&b.kg?inr(b.kg*1000/b.pcs,0)+' g':''}</td><td class="n">${plan&&!b.miss?kg3(plan):''}</td><td class="n ${vr>0?'neg':''}">${vr===null?'':(vr>0?'+':'')+vr.toFixed(1)+'%'}</td><td>${esc(sortVals('size',Object.keys(b.sizes)).map(z=>z+' × '+b.sizes[z]).join(', '))}</td></tr>`}).join('')||'<tr><td colspan="8" class="empty">No production entries in this period.</td></tr>'}
+ ${sum.length?`<tr class="tot"><td colspan="2">Total</td><td class="n">${kg3(T.kg)}</td><td class="n">${inr(T.pcs,0)}</td><td class="n">${T.pcs&&T.kg?inr(T.kg*1000/T.pcs,0)+' g':''}</td><td colspan="3"></td></tr>`:''}</tbody></table></div>
+ <div class="sec-t">Entries</div>
+ <div class="tw"><table class="t"><thead><tr><th>Date</th><th>No.</th><th>Style</th><th>Lot</th><th>Colour</th><th class="n">Fabric (kg)</th><th class="n">Pieces</th><th class="n">Per piece</th><th>Sizes</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="9" class="empty">None yet.</td></tr>'}</tbody></table></div>`}};
+
+/* ---------- fabric calculator ---------- */
+VIEWS.fabcalc={render:p=>`${head('Fabric calculator','Work out how many pieces of each size a quantity of fabric makes, or how much fabric an order needs.','<button class="btn" type="button" data-go="prod">Production entry</button>')}
+ <div class="card"><div class="form">
+  <div class="f"><label for="fc_style">Style</label><input id="fc_style" list="dl-styles" autocomplete="off" value="${esc(p.style||'')}" placeholder="e.g. 9018"></div>
+  <div class="f"><label for="fc_w">Cutting wastage %</label><input id="fc_w" inputmode="decimal" value="${esc(p.w??'5')}"></div>
+  <div class="f"><label for="fc_mode">I want to</label><select id="fc_mode"><option value="kg2pcs">Turn kg of fabric into pieces</option><option value="pcs2kg" ${p.mode==='pcs2kg'?'selected':''}>Find the kg needed for pieces</option></select></div>
+ </div><div id="fcOut" style="margin-top:10px"><p class="hint">Choose a style.</p></div></div>`,
+ after:(el,p)=>{refreshLists();const out=$('#fcOut');const vals={};
+  const keep=()=>{for(const i of $$('[data-v]',out))vals[i.dataset.v]=i.value};
+  const draw=()=>{keep();const fam=styleFamily($('#fc_style').value);if(!fam.length){out.innerHTML='<p class="hint">Choose a style. Its sizes, colours and fabric per piece come from the Styles screen.</p>';return}
+   const sizes=sortVals('size',[...new Set(fam.map(i=>i.size).filter(Boolean))]),cols=[...new Set(fam.map(i=>i.colour).filter(Boolean))];const mode=$('#fc_mode').value;
+   const norm=z=>{const x=fam.find(i=>i.size===z&&+i.fabG>0);return x?String(x.fabG):''};
+   const inp=(k,def,w=64)=>`<input class="cell num" style="width:${w}px" data-v="${esc(k)}" inputmode="decimal" value="${esc(vals[k]??def)}">`;
+   out.innerHTML=`<div class="tw"><table class="t sgrid"><thead><tr><th>${mode==='kg2pcs'?'Colour · kg available':'Colour \\ Size'}</th>${mode==='kg2pcs'?'<th class="n">Kg</th>':''}${sizes.map(z=>`<th class="n">${esc(z)}</th>`).join('')}<th class="n">${mode==='kg2pcs'?'Pieces':'Kg needed'}</th>${mode==='kg2pcs'?'<th class="n">Kg left</th>':''}</tr>
+    <tr class="pr"><th>Fabric g / piece</th>${mode==='kg2pcs'?'<td></td>':''}${sizes.map(z=>`<td>${inp('g|'+z,norm(z))}</td>`).join('')}<td></td>${mode==='kg2pcs'?'<td></td>':''}</tr>
+    ${mode==='kg2pcs'?`<tr class="pr"><th>Size ratio (pcs per set)</th><td></td>${sizes.map(z=>`<td>${inp('r|'+z,'1')}</td>`).join('')}<td></td><td></td></tr>`:''}</thead>
+    <tbody>${cols.map(c=>`<tr><th>${esc(c)}</th>${mode==='kg2pcs'?`<td>${inp('kg|'+c,'',80)}</td>${sizes.map(z=>`<td class="c" data-o="${esc(c+'|'+z)}"></td>`).join('')}`:sizes.map(z=>`<td>${inp('q|'+c+'|'+z,'')}</td>`).join('')}<td class="c" data-t="${esc(c)}"></td>${mode==='kg2pcs'?`<td class="c" data-l="${esc(c)}"></td>`:''}</tr>`).join('')}</tbody>
+    <tfoot><tr><th>Total</th>${mode==='kg2pcs'?'<td class="c" data-tk></td>':''}${sizes.map(z=>`<td class="c" data-cz="${esc(z)}"></td>`).join('')}<td class="c" data-gt></td>${mode==='kg2pcs'?'<td></td>':''}</tr></tfoot></table></div>
+    <p class="hint" id="fcMsg"></p>`;calc();
+   function calc(){keep();const w=Math.min(90,Math.max(0,+$('#fc_w').value||0))/100;const g=z=>+vals['g|'+z]||0;const msg=[];
+    if(sizes.some(z=>!g(z))){$('#fcMsg').textContent='Enter the fabric per piece (grams) for every size. Save them on the style under Styles so they fill in next time.';}
+    if(mode==='kg2pcs'){let gt=0,tk=0;const cz={};for(const c of cols){const kg=+vals['kg|'+c]||0;tk+=kg;const set=sizes.reduce((a,z)=>a+(+vals['r|'+z]||0)*g(z),0);const usable=kg*1000*(1-w);const sets=set>0?Math.floor(usable/set):0;let t=0;
+      for(const z of sizes){const n=sets*(+vals['r|'+z]||0);t+=n;cz[z]=(cz[z]||0)+n;const e=$(`[data-o="${CSS.escape(c+'|'+z)}"]`,out);if(e)e.textContent=kg&&set?inr(n,0):''}
+      gt+=t;$(`[data-t="${CSS.escape(c)}"]`,out).textContent=kg&&set?inr(t,0):'';$(`[data-l="${CSS.escape(c)}"]`,out).textContent=kg&&set?kg3((usable-sets*set)/1000):''}
+     for(const z of sizes)$(`[data-cz="${CSS.escape(z)}"]`,out).textContent=cz[z]?inr(cz[z],0):'';$('[data-gt]',out).textContent=gt?inr(gt,0):'';$('[data-tk]',out).textContent=tk?kg3(tk):'';
+     if(!sizes.some(z=>!g(z)))$('#fcMsg').textContent=gt?`${kg3(tk)} kg makes about ${inr(gt,0)} pieces after ${(w*100).toFixed(1)}% wastage, cut in the size ratio above. Kg left is what remains after the last full set.`:'Type the kg of fabric you have for each colour.'}
+    else{let gk=0;const cz={};for(const c of cols){let k=0;for(const z of sizes){const q=+vals['q|'+c+'|'+z]||0;k+=q*g(z);cz[z]=(cz[z]||0)+q}k=k/1000/(1-w||1);gk+=k;$(`[data-t="${CSS.escape(c)}"]`,out).textContent=k?kg3(k):''}
+     for(const z of sizes)$(`[data-cz="${CSS.escape(z)}"]`,out).textContent=cz[z]?inr(cz[z],0)+' pcs':'';$('[data-gt]',out).textContent=gk?kg3(gk):'';
+     if(!sizes.some(z=>!g(z)))$('#fcMsg').textContent=gk?`These pieces need about ${kg3(gk)} kg of fabric, including ${(w*100).toFixed(1)}% wastage.`:'Type the pieces you want for each colour and size.'}}
+   out.oninput=calc};
+  $('#fc_style').addEventListener('change',draw);$('#fc_style').addEventListener('input',()=>{if(styleFamily($('#fc_style').value).length)draw()});$('#fc_mode').onchange=draw;$('#fc_w').oninput=()=>{const e=new Event('input');out.dispatchEvent(e)};draw()}};
+
 /* ---------- settings ---------- */
 const APP_BUILD='__APP_BUILD__';
 const ERRLOG=[];window.addEventListener('error',e=>ERRLOG.push(new Date().toLocaleTimeString()+'  '+(e.message||'error')));window.addEventListener('unhandledrejection',e=>ERRLOG.push(new Date().toLocaleTimeString()+'  '+(e.reason?.message||e.reason||'rejected')));
@@ -1384,7 +1568,7 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
   $('#dvDel').onclick=()=>{const col=$('#dvCol').value,id=$('#dvId').value;if(col==='company'){$('#dvMsg').textContent='Company settings cannot be deleted.';return}const r=get();if(!r)return;
    confirmBox('Delete this record?',devLabel(col,r)+' will be removed from your books on every device.','Delete',async()=>{await del(col,id);toast('Record deleted');render()})};
   $('#dvRecalc').onclick=()=>confirmBox('Recalculate all vouchers?','Every voucher is worked out again from its lines. Bills with GST “Auto” lines take the current auto rate rule.','Recalculate',async()=>{let n=0;
-   for(const v of Object.values(S.vouchers)){const before=JSON.stringify(v);const x=JSON.parse(before);if(VT[x.type]?.inv)computeInv(x,{company:S.company,items:S.items});else computeAcc(x);if(JSON.stringify(x)!==before){await put('vouchers',x);n++}}
+   for(const v of Object.values(S.vouchers)){const before=JSON.stringify(v);const x=JSON.parse(before);if(VT[x.type]?.prod)continue;if(VT[x.type]?.inv)computeInv(x,{company:S.company,items:S.items});else computeAcc(x);if(JSON.stringify(x)!==before){await put('vouchers',x);n++}}
    toast(n?n+' vouchers updated':'All vouchers were already correct');render()});
   $('#dvSync')&&($('#dvSync').onclick=()=>{flush();pullAll();toast('Syncing…')});
   $('#dvRepull')&&($('#dvRepull').onclick=()=>{if(CLOUD.outbox.length){toast(CLOUD.outbox.length+' changes have not synced yet. Connect to the internet first.');return}
