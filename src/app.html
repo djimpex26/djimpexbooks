@@ -95,6 +95,11 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
 .sec-t{font-family:var(--f-display);font-size:15px;margin:18px 0 8px;font-weight:700}
 .lines .cell{padding:4px 6px;border-radius:3px}
 .lines td{padding:4px 5px}
+.lines td.itm{min-width:330px}.lines td.itm>[name=item]{width:100%;font-weight:600}
+.lines .sub{display:flex;gap:4px;margin-top:4px}.lines .sub input{flex:1 1 0;min-width:0;font-size:12px}.lines .sub [name=size]{flex:0 0 72px}.lines .sub [name=colour]{flex:0 0 110px}
+.lines tbody tr[data-row]>td{border-bottom:1px solid var(--line);vertical-align:top}
+.lines [data-stk] .btn{margin-left:6px}
+.st-ta{width:100%;font:12px var(--f-mono);min-height:120px}.dev-kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13px}.dev-log{white-space:pre-wrap;font:12px var(--f-mono);background:var(--panel2);padding:8px;border-radius:6px;max-height:220px;overflow:auto}
 .lines td.c{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;padding-top:9px;white-space:nowrap}
 .totals{display:grid;grid-template-columns:auto auto;gap:3px 24px;justify-content:end;margin-top:10px;font-size:13px}
 .totals div:nth-child(even){font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
@@ -211,7 +216,8 @@ const VT={
  journal:{name:'Journal',key:'F7',pre:'J'}
 };
 const r2=n=>Math.round(((+n)||0)*100+Number.EPSILON*100)/100;
-function autoGst(unitNet){return unitNet<=2500?5:18}
+var GST_RULE={limit:2500,lo:5,hi:18};
+function autoGst(unitNet){const r=GST_RULE;return unitNet<=r.limit?r.lo:r.hi}
 function defaultLedgers(){
  const L=(id,name,group,extra={})=>({id,name,group,op:0,opType:'Dr',sys:true,...extra});
  return [
@@ -240,7 +246,7 @@ function computeInv(v,ctx){
   const unitNet=qty?taxable/qty:0;
   let g=l.gstSel; if(g===undefined||g===''||g==='auto'){g=(it.gst===undefined||it.gst===''||it.gst==='auto')?autoGst(unitNet):+it.gst} g=+g;
   const tax=taxable*g/100;
-  const o={item:l.item,name:it.name||l.name||'',hsn:it.hsn||l.hsn||'',unit:it.unit||'PCS',godown:l.godown||'',batch:l.batch||'',qty,rate,disc,gstSel:l.gstSel??'auto',gst:g,taxable,
+  const o={item:l.item,desc:l.desc||'',name:it.name||l.name||'',hsn:it.hsn||l.hsn||'',unit:it.unit||'PCS',godown:l.godown||'',batch:l.batch||'',qty,rate,disc,gstSel:l.gstSel??'auto',gst:g,taxable,
    cgst:inter?0:r2(tax/2),sgst:inter?0:r2(tax/2),igst:inter?r2(tax):0};
   T.taxable+=o.taxable;T.cgst+=o.cgst;T.sgst+=o.sgst;T.igst+=o.igst;T.qty+=qty;return o});
  for(const k of ['taxable','cgst','sgst','igst'])T[k]=r2(T[k]);
@@ -294,6 +300,9 @@ function words(num){
  return 'Rupees '+(conv(rs)||'Zero')+(p?' and '+two(p)+' Paise':'')+' Only';
 }
 function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+function promptBox(title,label,ph,onOk){const root=$('#modalRoot');
+ root.innerHTML=`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><form id="pbF"><div class="f"><label for="pbI">${esc(label)}</label><input id="pbI" required placeholder="${esc(ph)}"></div><div class="bar" style="justify-content:flex-end"><button class="btn" id="pbNo" type="button">Cancel</button><button class="btn pri" type="submit">Add</button></div></form></div></div>`;
+ $('#pbNo').onclick=()=>root.innerHTML='';$('#pbF').onsubmit=e=>{e.preventDefault();const v=$('#pbI').value.trim();root.innerHTML='';if(v)onOk(v)};$('#pbI').focus()}
 function confirmBox(title,msg,yesLabel,onYes){
  const root=$('#modalRoot');
  root.innerHTML=`<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p class="muted">${esc(msg)}</p><div class="bar" style="justify-content:flex-end"><button class="btn" id="mNo" type="button">Cancel</button><button class="btn pri" id="mYes" type="button">${esc(yesLabel)}</button></div></div></div>`;
@@ -460,7 +469,7 @@ function billsFor(party,kind){ // kind 'r' sales bills, 'p' purchase bills
   if((v.type==='creditnote'||v.type==='debitnote')&&v.refBill&&by[v.refBill])by[v.refBill].paid+=v.tot.total}
  for(const b of out){b.paid=r2(b.paid);b.pending=r2(b.amt-b.paid)}return out}
 function nextNo(type,date){
- const fy=fyOf(date||todayISO());const pre=type==='sales'?(S.company?.invPrefix||'UT'):VT[type].pre;
+ const fy=fyOf(date||todayISO());const pre=type==='sales'?(S.company?.invPrefix||'UT'):(S.company?.prefixes?.[type]||VT[type].pre);
  let mx=0;for(const v of Object.values(S.vouchers))if(v.type===type&&v.fy===fy)mx=Math.max(mx,+v.seq||0);
  return{seq:mx+1,no:pre+'/'+fy+'/'+String(mx+1).padStart(4,'0'),fy}}
 
@@ -472,7 +481,7 @@ const MENU=[
  {sec:'Banking & GST',items:[['N','Bank reconciliation','brs'],['G','GSTR-1','gstr1'],['3','GSTR-3B','gstr3b']]},
  {sec:'Accounts reports',items:[['B','Balance sheet','bs'],['P','Profit & loss','pl'],['T','Trial balance','tb'],['L','Ledger statement','lstmt'],['O','Outstandings','outstanding'],['R','Sales register','sreg'],['E','Purchase register','preg']]},
  {sec:'Inventory reports',items:[['S','Stock summary','stock'],['X','Parameter matrix','matrix'],['Q','Reorder alerts','reorder'],['W','Godown & batch','godown']]},
- {sec:'Company',items:[['Y','Company & GST setup','company'],['U','Import, export & backup','backup']]}
+ {sec:'Company',items:[['Y','Company & GST setup','company'],['J','Settings (F12)','settings'],['U','Import, export & backup','backup']]}
 ];
 let cur={view:'home',p:{}};const hist=[];
 const P={from:'',to:''};
@@ -485,6 +494,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b
 const isTyping=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='SELECT'||a.tagName==='TEXTAREA')};
 document.addEventListener('keydown',e=>{
  if($('#modalRoot').innerHTML){if(e.key==='Escape')$('#modalRoot').innerHTML='';return}
+ if(e.key==='F12'&&S.ready&&S.company){e.preventDefault();go('settings');return}
  const fk={F4:'contra',F5:'payment',F6:'receipt',F7:'journal',F8:'sales',F9:'purchase'};
  if(fk[e.key]&&!e.altKey&&!e.metaKey&&S.ready){e.preventDefault();let t=fk[e.key];if(e.ctrlKey&&t==='sales')t='creditnote';if(e.ctrlKey&&t==='purchase')t='debitnote';go('vch',{type:t});return}
  if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='Enter')){const f=$('main form[data-save]');if(f){e.preventDefault();f.requestSubmit()}return}
@@ -502,7 +512,7 @@ document.addEventListener('input',e=>{if(e.target.closest('main form'))formDirty
 /* ---------- render ---------- */
 const VIEWS={};
 function render(){
- setStoreLabel();
+ applySettings();setStoreLabel();
  $('#todayLbl').textContent=fmtD(todayISO());
  if(!S.ready){return}
  if(S.company){$('#coName').textContent=S.company.name||'Company';$('#coBrand').textContent=S.company.brand||''}
@@ -538,22 +548,33 @@ function refreshLists(){
  dl('dl-ledgers',Object.values(S.ledgers).sort((a,b)=>a.name.localeCompare(b.name)).map(l=>`<option value="${esc(l.name)}">${esc(G[l.group]?.name||'')}</option>`).join(''));
  dl('dl-parties',ledgersIn('sd','sc','cash','bank','bod').map(l=>`<option value="${esc(l.name)}">${esc(G[l.group]?.name)}</option>`).join(''));
  dl('dl-cashbank',ledgersIn('cash','bank','bod').map(l=>`<option value="${esc(l.name)}"></option>`).join(''));
- dl('dl-items',Object.values(S.items).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.name)}">Stock ${inr(stk[i.id]?.qty||0,0)} ${esc(i.unit||'PCS')}</option>`).join(''));
- dl('dl-cat',[...new Set([...CATS,...Object.values(S.items).map(i=>i.category).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
- dl('dl-fabric',[...new Set([...FABRICS,...Object.values(S.items).map(i=>i.fabric).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
- dl('dl-colour',[...new Set([...COLOURS,...Object.values(S.items).map(i=>i.colour).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
- dl('dl-size',[...new Set([...SIZES_AGE,...SIZES_NUM,...Object.values(S.items).map(i=>i.size).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ {const names=new Set(Object.values(S.items).map(i=>i.name.toLowerCase()));const sty={};for(const i of Object.values(S.items))if(i.style&&!names.has(i.style.toLowerCase()))(sty[i.style]=sty[i.style]||[]).push(i);
+ dl('dl-items',Object.values(S.items).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.name)}">Stock ${inr(stk[i.id]?.qty||0,0)} ${esc(i.unit||'PCS')}</option>`).join('')+Object.entries(sty).sort().map(([k,a])=>`<option value="${esc(k)}">Style · ${a.length} sizes/colours</option>`).join(''))}
+ dl('dl-cat',[...new Set([...LIST('category'),...Object.values(S.items).map(i=>i.category).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ dl('dl-fabric',[...new Set([...LIST('fabric'),...Object.values(S.items).map(i=>i.fabric).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ dl('dl-colour',[...new Set([...LIST('colour'),...Object.values(S.items).map(i=>i.colour).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ dl('dl-size',[...new Set([...LIST('size'),...Object.values(S.items).map(i=>i.size).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-hsn',HSN.map(([c,d])=>`<option value="${c}">${esc(d)}</option>`).join(''));
  dl('dl-godown',godowns().map(g=>`<option value="${esc(g)}">`).join(''));
  dl('dl-styles',[...new Set(Object.values(S.items).map(i=>i.style).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join(''));
- for(const c of customParams())dl('dl-'+c.key,[...new Set(Object.values(S.items).map(i=>i[c.key]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join(''));
+ for(const c of customParams())dl('dl-'+c.key,[...new Set([...LIST(c.key),...Object.values(S.items).map(i=>i[c.key]).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join(''));
  for(const it of Object.values(S.items)){const bt=stk[it.id]?.bt||{};dl('dlb-'+it.id,Object.entries(bt).filter(([b,q])=>b&&q>0).map(([b,q])=>`<option value="${esc(b)}">${inr(q,0)} in stock</option>`).join(''))}
 }
 const CATS=['Track Pants','Shorts','Cord Set','T-Shirt','Top','Joggers','Capri','Dungaree','Night Suit','Sweatshirt','Hoodie','Jacket','Frock / Dress','Leggings','Skirt','Jeans','Shirt','Pyjama Set'];
 const FABRICS=['Cotton','Cotton Lycra','Cotton Terry','French Terry','Fleece','Hosiery','Polyester','Lycra','Denim','Rayon','Linen Blend','Poly Cotton'];
 const COLOURS=['Black','Navy','Grey Melange','White','Red','Tomato','Olive','Mustard','Pink','Peach','Lavender','Sky Blue','Royal Blue','Maroon','Bottle Green','Beige'];
 const SIZES_AGE=['1-2Y','2-3Y','3-4Y','4-5Y','5-6Y','6-7Y','7-8Y','8-9Y','9-10Y','10-11Y','11-12Y','12-13Y','13-14Y','14-15Y','15-16Y'];
-const SIZES_NUM=['16','18','20','22','24','26','28','30','32','34','36'];
+const SIZES_NUM=Array.from({length:14},(_,i)=>String(14+i*2));
+const LIST_DEF={category:()=>CATS,size:()=>[...SIZES_AGE,...SIZES_NUM],colour:()=>COLOURS,fabric:()=>FABRICS};
+function LIST(k){const l=S.company?.lists?.[k];return Array.isArray(l)?l:(LIST_DEF[k]?LIST_DEF[k]():[])}
+function listKeys(){return [['category','Categories'],['size','Sizes (in this order)'],['colour','Colours'],['fabric','Fabrics'],...customParams().map(c=>[c.key,c.label])]}
+async function rememberValues(objs){if(!S.company)return;const lists={...(S.company.lists||{})};let ch=false;
+ for(const [k] of listKeys()){const cur=LIST(k);const add=[];for(const o of objs){const v=String(o?.[k]??'').trim();const has=x=>String(x).toLowerCase()===v.toLowerCase();if(v&&!cur.some(has)&&!add.some(has))add.push(v)}if(add.length){lists[k]=[...cur,...add];ch=true}}
+ if(ch)await put('company',{...S.company,lists})}
+const BILL_DEF={size:true,colour:true,desc:true,godown:true,batch:true,disc:true,quick:true};
+function billCfg(){return{...BILL_DEF,...(S.company?.bill||{})}}
+function applySettings(){const g=S.company?.gstRule||{};const n=(x,d)=>x===undefined||x===''||x===null||isNaN(+x)?d:+x;GST_RULE={limit:n(g.limit,2500),lo:n(g.lo,5),hi:n(g.hi,18)}}
+function gstRuleText(){const r=GST_RULE;return `GST “Auto” applies ${r.lo}% when the net price per piece is ₹${inr(r.limit,0)} or less and ${r.hi}% above it.`}
 const AGE_GROUPS=['Toddler 1-3Y','Kids 4-7Y','Pre-teen 8-12Y','Teen 13-16Y'];
 const HSN=[['6103','Boys suits, ensembles, trousers, shorts (knitted)'],['6104','Girls suits, ensembles, dresses, skirts, trousers (knitted)'],['6109','T-shirts, vests (knitted)'],['6110','Sweatshirts, pullovers (knitted)'],['6111','Babies garments (knitted)'],['6112','Track suits (knitted)'],['6203','Boys suits, trousers, shorts (woven)'],['6204','Girls suits, dresses, skirts (woven)'],['6205','Boys shirts (woven)'],['6206','Girls blouses, shirts (woven)'],['6209','Babies garments (woven)'],['6211','Track suits (woven)']];
 function briefOf(it){return [it.category,it.gender,it.size,it.ageGroup,it.colour,it.fabric,...customParams().map(c=>it[c.key]),it.mrp?'MRP '+inr(it.mrp,0):''].filter(Boolean).join(' · ')}
@@ -581,11 +602,8 @@ function companyFields(c){return `
 <div class="f"><label for="c_ifsc">IFSC</label><input id="c_ifsc" name="bankIfsc" value="${esc(c.bankIfsc)}"></div>
 <div class="f w2"><label for="c_gd">Godowns / locations (comma separated)</label><input id="c_gd" name="godowns" value="${esc((c.godowns||['Main Location']).join(', '))}"></div>
 <div class="f w2"><label for="c_terms">Invoice terms</label><input id="c_terms" name="terms" value="${esc(c.terms??'Goods once sold will not be taken back without prior approval. Interest @18% p.a. on payments after due date. Subject to local jurisdiction.')}"></div>
-<div class="f w4"><label for="c_cp">Extra item parameters (comma separated)</label><input id="c_cp" name="customParams" value="${esc((c.customParams||[]).join(', '))}" placeholder="e.g. Print, Neck type, Sleeve, Pack of"><span class="hint">Each one becomes a field on every stock item, a filter on reports and an axis for the parameter matrix.</span></div>
-${S.company?`<div class="f w4"><label>Item details printed on purchase and sale invoices</label><div class="chips">${invParamOptions().map(([k,l])=>`<label class="chk"><input type="checkbox" name="invParams" value="${k}" ${(c.invParams||['category','size','colour','batch']).includes(k)?'checked':''}>${esc(l)}</label>`).join('')}</div></div>
-<div class="f"><label for="c_lay">Show them as</label><select id="c_lay" name="invLayout"><option value="line" ${c.invLayout!=='columns'?'selected':''}>A line under each item</option><option value="columns" ${c.invLayout==='columns'?'selected':''}>Separate columns</option></select></div>
-<div class="f"><label for="c_grp">Group invoice lines</label><select id="c_grp" name="invSizeSummary"><option value="no">No size summary</option><option value="yes" ${c.invSizeSummary==='yes'?'selected':''}>Add style × size summary</option></select></div>`:''}`}
-function readCompany(f){const fdx=new FormData(f);const d=Object.fromEntries(fdx);d.customParams=String(d.customParams||'').split(',').map(x=>x.trim()).filter(Boolean);if(f.querySelector('[name=invParams]'))d.invParams=fdx.getAll('invParams');else delete d.invParams;d.gstin=(d.gstin||'').toUpperCase().trim();if(d.gstin&&!d.state)d.state=d.gstin.slice(0,2);
+${S.company?`<div class="f w4"><span class="hint">Item parameters, dropdown lists, bill layout and printing, the GST auto rate and voucher numbering are in <button class="btn link" type="button" data-go="settings">Settings</button>.</span></div>`:''}`}
+function readCompany(f){const fdx=new FormData(f);const d=Object.fromEntries(fdx);if(f.querySelector('[name=customParams]'))d.customParams=String(d.customParams||'').split(',').map(x=>x.trim()).filter(Boolean);else delete d.customParams;if(f.querySelector('[name=invParams]'))d.invParams=fdx.getAll('invParams');else delete d.invParams;d.gstin=(d.gstin||'').toUpperCase().trim();if(d.gstin&&!d.state)d.state=d.gstin.slice(0,2);
  d.godowns=String(d.godowns||'').split(',').map(s=>s.trim()).filter(Boolean);if(!d.godowns.length)d.godowns=['Main Location'];return{...(S.company||{}),...d}}
 
 /* ---------- dashboard ---------- */
@@ -664,9 +682,9 @@ function invForm(type,v){
  ${type==='sales'?'':''}
 </div>
 <div class="sec-t">Items</div>
-<div class="tw"><table class="t lines"><thead><tr><th style="min-width:220px">Item</th><th>Godown</th><th>Batch / lot</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Disc %</th><th>GST %</th><th class="n">Taxable</th><th class="n">Tax</th><th class="n">Amount</th><th></th></tr></thead>
+<div class="tw"><table class="t lines"><thead><tr><th>Item${(()=>{const bc=billCfg();const x=[bc.size&&'size',bc.colour&&'colour',bc.desc&&'description'].filter(Boolean);return x.length?` <span class="muted" style="font-weight:400">with ${x.join(', ')} below</span>`:''})()}</th><th ${billCfg().godown?'':'hidden'}>Godown</th><th ${billCfg().batch?'':'hidden'}>Batch / lot</th><th class="n">Qty</th><th class="n">Rate</th><th class="n" ${billCfg().disc?'':'hidden'}>Disc %</th><th>GST %</th><th class="n">Taxable</th><th class="n">Tax</th><th class="n">Amount</th><th></th></tr></thead>
 <tbody id="lines">${lines.map(lineRow).join('')}</tbody></table></div>
-<div class="bar"><button class="btn sm" type="button" data-addrow>Add item row</button><button class="btn sm" type="button" id="gridBtn">Add by size × colour grid</button><span class="hint">Enter moves to the next box. Enter on the last box adds a row. GST “Auto” applies 5% when the net price per piece is ₹2,500 or less and 18% above it.</span></div>
+<div class="bar"><button class="btn sm" type="button" data-addrow>Add item row</button><button class="btn sm" type="button" id="gridBtn">Add by size × colour grid</button><span class="hint">Enter moves to the next box. Enter on the last box adds a row. ${gstRuleText()}</span></div>
 <div class="totals" id="vtot"></div>
 ${type==='sales'?`<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Dispatch details (transport, e-way bill)</summary><div class="form" style="margin-top:8px">
  <div class="f"><label for="v_tr">Transporter</label><input id="v_tr" name="transporter" value="${esc(v?.transporter)}"></div>
@@ -676,18 +694,51 @@ ${type==='sales'?`<details style="margin-top:10px"><summary class="muted" style=
 <div class="form" style="margin-top:10px"><div class="f w4"><label for="v_narr">Narration</label><textarea id="v_narr" name="narr" rows="2">${esc(v?.narr)}</textarea></div></div>
 <div class="bar"><button class="btn pri" type="submit">Save${type==='sales'?' and view invoice':''} <span style="opacity:.7">Ctrl+S</span></button><span class="hint" id="vErr"></span></div>
 </form>`}
-function lineRow(l={}){const it=S.items[l.item];
- return `<tr data-row><td><input class="cell" name="item" list="dl-items" autocomplete="off" style="min-width:250px" value="${esc(it?.name||'')}" placeholder="Style, colour or size"><div class="hint" data-stk></div></td>
- <td><input class="cell" name="godown" list="dl-godown" value="${esc(l.godown||godowns()[0])}" style="min-width:110px"></td>
- <td><input class="cell" name="batch" value="${esc(l.batch||'')}" ${l.item?`list="dlb-${l.item}"`:''} autocomplete="off" style="min-width:90px"><div class="hint" data-bstk></div></td>
+function lineRow(l={}){const it=S.items[l.item];const bc=billCfg();
+ return `<tr data-row data-item="${esc(l.item||'')}"><td class="itm"><input class="cell" name="item" list="dl-items" autocomplete="off" value="${esc(it?.name||l._name||'')}" placeholder="Item name or style no." aria-label="Item">
+ ${bc.size||bc.colour||bc.desc?`<div class="sub">${bc.size?`<input class="cell" name="size" list="dl-size" autocomplete="off" placeholder="Size" aria-label="Size" value="${esc(it?.size||l.size||'')}">`:''}${bc.colour?`<input class="cell" name="colour" list="dl-colour" autocomplete="off" placeholder="Colour" aria-label="Colour" value="${esc(it?.colour||l.colour||'')}">`:''}${bc.desc?`<input class="cell" name="desc" placeholder="Description (optional)" aria-label="Description" value="${esc(l.desc||'')}">`:''}</div>`:''}<div class="hint" data-stk></div></td>
+ <td ${bc.godown?'':'hidden'}><input class="cell" name="godown" list="dl-godown" value="${esc(l.godown||godowns()[0])}" style="min-width:110px"></td>
+ <td ${bc.batch?'':'hidden'}><input class="cell" name="batch" value="${esc(l.batch||'')}" ${l.item?`list="dlb-${l.item}"`:''} autocomplete="off" style="min-width:90px"><div class="hint" data-bstk></div></td>
  <td><input class="cell num" name="qty" inputmode="decimal" value="${l.qty??''}" style="width:70px"></td>
  <td><input class="cell num" name="rate" inputmode="decimal" value="${l.rate??''}" style="width:90px"></td>
- <td><input class="cell num" name="disc" inputmode="decimal" value="${l.disc||''}" style="width:60px"></td>
+ <td ${bc.disc?'':'hidden'}><input class="cell num" name="disc" inputmode="decimal" value="${l.disc||''}" style="width:60px"></td>
  <td><select class="cell" name="gstSel" data-lastcell="1" style="min-width:78px">${['auto','0','5','12','18','28'].map(g=>`<option value="${g}" ${String(l.gstSel??'auto')===g?'selected':''}>${g==='auto'?'Auto':g+'%'}</option>`).join('')}</select></td>
  <td class="c" data-c="taxable"></td><td class="c" data-c="tax"></td><td class="c" data-c="amt"></td><td><button class="btn sm" type="button" data-delrow aria-label="Remove row">×</button></td></tr>`}
+function styleFamily(name){const n=String(name||'').trim().toLowerCase();return n?Object.values(S.items).filter(i=>(i.style||'').toLowerCase()===n):[]}
+function resolveRow(tr){const name=($('[name=item]',tr).value||'').trim();if(!name)return null;
+ const sz=($('[name=size]',tr)?.value||'').trim().toLowerCase(),col=($('[name=colour]',tr)?.value||'').trim().toLowerCase();
+ const ex=itemByName(name);
+ if(ex){const same=(!sz||String(ex.size||'').toLowerCase()===sz)&&(!col||String(ex.colour||'').toLowerCase()===col);if(same||!ex.style)return ex}
+ const fam=styleFamily(ex?ex.style:name);if(!fam.length)return null;
+ const m=fam.filter(i=>(!sz||String(i.size||'').toLowerCase()===sz)&&(!col||String(i.colour||'').toLowerCase()===col));
+ return m.length===1?m[0]:null}
+function quickItem(pre,onSaved){const root=$('#modalRoot');const t=pre.template||{};const gs=String(t.gst??'auto');
+ const fld=(id,name,label,val,extra='')=>`<div class="f"><label for="${id}">${label}</label><input id="${id}" name="${name}" value="${esc(val??'')}" ${extra}></div>`;
+ root.innerHTML=`<div class="modal-bg"><div class="modal wide" role="dialog" aria-modal="true"><h3>Create stock item</h3>
+ <p class="hint">${t.id?'Details are copied from '+esc(t.name)+'. Check them and save.':'Fill in the basics. You can add more details later under Stock items.'}</p>
+ <form id="qif"><div class="form">
+ ${fld('q_style','style','Style / design no.',pre.style,'required')}${fld('q_size','size','Size',pre.size,'list="dl-size"')}${fld('q_col','colour','Colour',pre.colour,'list="dl-colour"')}
+ <div class="f w2"><label for="q_name">Item name (SKU)</label><input id="q_name" name="name" required></div>
+ ${fld('q_cat','category','Category',t.category,'list="dl-cat"')}
+ <div class="f"><label for="q_gender">For</label><select id="q_gender" name="gender">${['Boys','Girls','Unisex'].map(x=>`<option ${t.gender===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ ${fld('q_fab','fabric','Fabric',t.fabric,'list="dl-fabric"')}${fld('q_hsn','hsn','HSN code',t.hsn,'list="dl-hsn"')}
+ <div class="f"><label for="q_gst">GST rate</label><select id="q_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${gs===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
+ ${fld('q_pr','purRate','Purchase rate',pre.purRate??t.purRate,'inputmode="decimal"')}${fld('q_sr','saleRate','Selling rate',pre.saleRate??t.saleRate,'inputmode="decimal"')}${fld('q_mrp','mrp','MRP',t.mrp,'inputmode="decimal"')}
+ ${customParams().map(c=>fld('q_'+c.key,c.key,esc(c.label),t[c.key],`list="dl-${c.key}"`)).join('')}
+ </div><div class="bar" style="justify-content:flex-end"><span class="hint" id="qiErr" style="margin-right:auto"></span><button class="btn" type="button" id="qiNo">Cancel</button><button class="btn pri" type="submit">Create item</button></div></form></div></div>`;
+ const f=$('#qif');let touched=false;const auto=()=>{if(!touched)$('#q_name').value=[$('#q_style').value.trim(),$('#q_col').value.trim(),$('#q_size').value.trim()].filter(Boolean).join(' - ')};auto();
+ $('#q_name').addEventListener('input',()=>touched=true);['q_style','q_col','q_size'].forEach(id=>$('#'+id).addEventListener('input',auto));
+ $('#qiNo').onclick=()=>root.innerHTML='';
+ f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));for(const k in d)d[k]=String(d[k]).trim();
+  if(itemByName(d.name)){$('#qiErr').textContent='An item with this name already exists.';return}
+  for(const k of ['purRate','saleRate','mrp'])d[k]=d[k]===''?'':+d[k];
+  const base={};for(const k of ['season','unit','reorder'])if(t[k]!==undefined)base[k]=t[k];
+  const it={unit:'PCS',season:'All season',...base,...d,ageGroup:ageFromSize(d.size)||t.ageGroup||'',code:'',id:uid('I')};
+  await put('items',it);await rememberValues([it]);refreshLists();root.innerHTML='';toast('Item created: '+it.name);onSaved(it)};
+ (pre.style?$('#q_size'):$('#q_style')).focus()}
 function readInv(type,f){
  const fd=Object.fromEntries(new FormData(f));const party=ledgerByName(fd.party);
- const lines=$$('#lines tr[data-row]').map(tr=>{const g=n=>$(`[name=${n}]`,tr).value;const it=itemByName(g('item'));return{item:it?.id||'',_name:g('item'),godown:g('godown'),batch:g('batch'),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:g('gstSel')}});
+ const lines=$$('#lines tr[data-row]').map(tr=>{const g=n=>$(`[name=${n}]`,tr)?.value||'';const it=resolveRow(tr);return{item:it?.id||'',_name:g('item').trim(),_size:g('size').trim(),_colour:g('colour').trim(),desc:g('desc').trim(),godown:g('godown'),batch:g('batch'),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:g('gstSel')}});
  return{fd,party,lines}}
 function invAfter(type,v){
  const f=$('#vf');const isSale=type==='sales'||type==='creditnote';
@@ -697,7 +748,10 @@ function invAfter(type,v){
   rows.forEach((tr,i)=>{const l=lines[i];const it=S.items[l.item];const qty=l.qty,taxable=r2(qty*l.rate*(1-l.disc/100));
    let g=l.gstSel;if(g==='auto')g=(it&&it.gst!=='auto'&&it.gst!==''&&it.gst!=null)?+it.gst:autoGst(qty?taxable/qty:0);const tax=r2(taxable*g/100);
    $('[data-c=taxable]',tr).textContent=l.item&&qty?inr(taxable):'';$('[data-c=tax]',tr).textContent=l.item&&qty?inr(tax)+' @'+g+'%':'';$('[data-c=amt]',tr).textContent=l.item&&qty?inr(taxable+tax):'';
-   const st=stockAt('9999-12-31')[l.item];$('[data-stk]',tr).textContent=it?`${briefOf(it)} · in stock ${inr(st?.qty||0,0)}`:(l._name?'Not found. Create the item first.':'');
+   const st=stockAt('9999-12-31')[l.item];const sh=$('[data-stk]',tr);let hh='';if(it)hh=esc(`${briefOf(it)} · in stock ${inr(st?.qty||0,0)}`);else if(!l._name)hh='';else{const fam=styleFamily(l._name);const mk=billCfg().quick?' <button class="btn sm" type="button" data-newitem>Create this item</button>':'';
+    if(fam.length){const zs=sortVals('size',[...new Set(fam.map(i=>i.size).filter(Boolean))]),cs=[...new Set(fam.map(i=>i.colour).filter(Boolean))];hh=(l._size||l._colour?`No ${esc(l._name)} in ${esc([l._colour,l._size].filter(Boolean).join(' / '))} yet.`:`Style ${esc(l._name)}: choose a size and colour.`)+` <span class="muted">Sizes ${esc(zs.join(', '))} · colours ${esc(cs.join(', '))}</span>`+(l._size||l._colour?mk:'')}
+    else hh=`“${esc(l._name)}” is not in your stock items.`+mk}
+   if(sh.dataset.h!==hh){sh.innerHTML=hh;sh.dataset.h=hh}
    const bq=it&&l.batch?(st?.bt?.[l.batch]||0):null;const bh=$('[data-bstk]',tr);bh.textContent=bq===null?'':(VT[type].dir<0&&bq<l.qty?`only ${inr(bq,0)} in this lot`:`${inr(bq,0)} in lot`);bh.style.color=VT[type].dir<0&&bq!==null&&bq<l.qty?'var(--bad)':''});
   const T=tmp.tot;$('#vtot').innerHTML=`<div>Taxable value</div><div>${inr(T.taxable)}</div>${T.inter?`<div>IGST</div><div>${inr(T.igst)}</div>`:`<div>CGST</div><div>${inr(T.cgst)}</div><div>SGST</div><div>${inr(T.sgst)}</div>`}<div>Round off</div><div>${inr(T.round)}</div><div class="big">Total (${inr(T.qty,0)} pcs)</div><div class="big">₹${inr(T.total)}</div>`;
   return{fd,party,lines,tmp}};
@@ -705,22 +759,28 @@ function invAfter(type,v){
   if(p){const b=balances('0000-01-01','9999-12-31')[p.id]?.cl||0;info.textContent=`${p.gstin?'GSTIN '+p.gstin:'Unregistered'}${p.state?' · '+STATE_NAME[p.state]:''} · balance ${drcr(b)}`;if(p.state&&!v)$('#v_pos').value=p.state;fillRef(p)}else info.textContent=$('#v_party').value?'No ledger with this name.':'';recalc()};
  const fillRef=p=>{const sel=$('#v_ref');if(!sel)return;const bills=billsFor(p.id,type==='creditnote'?'r':'p');sel.innerHTML='<option value="">Not linked</option>'+bills.map(b=>`<option value="${b.id}" ${v?.refBill===b.id?'selected':''}>${esc(b.no)} · ${fmtD(b.date)} · ₹${inr(b.amt)}</option>`).join('')};
  $('#v_party').addEventListener('change',partyChange);$('#v_party').addEventListener('input',()=>{if(ledgerByName($('#v_party').value))partyChange()});
- f.addEventListener('input',e=>{if(e.target.name==='item'){const tr=e.target.closest('tr');const it=itemByName(e.target.value);if(it){const r=$('[name=rate]',tr);if(!r.value||r.dataset.auto){r.value=isSale?(it.saleRate||''):(it.purRate||'');r.dataset.auto='1'}$('[name=gstSel]',tr).value=(it.gst===undefined||it.gst===''||it.gst==='auto')?'auto':String(it.gst);const bi=$('[name=batch]',tr);bi.setAttribute('list','dlb-'+it.id);if(VT[type].dir<0&&!bi.value){const bt=stockAt('9999-12-31')[it.id]?.bt||{};const first=Object.entries(bt).find(([b,q])=>b&&q>0);if(first)bi.value=first[0]}}}if(e.target.name==='rate')delete e.target.dataset.auto;recalc()});
+ f.addEventListener('input',e=>{if(['item','size','colour'].includes(e.target.name)&&e.target.closest('tr[data-row]')){const tr=e.target.closest('tr');const nm=$('[name=item]',tr);const exact=itemByName(nm.value);
+  if(e.target.name==='item'&&exact){$('[name=size]',tr)&&($('[name=size]',tr).value=exact.size||'');$('[name=colour]',tr)&&($('[name=colour]',tr).value=exact.colour||'')}
+  let it=resolveRow(tr);if(e.target.name!=='item'){if(it&&nm.value!==it.name)nm.value=it.name;else if(!it&&exact&&exact.style)nm.value=exact.style}
+  const changedItem=(it?.id||'')!==(tr.dataset.item||'');tr.dataset.item=it?.id||'';if(it&&changedItem){const r=$('[name=rate]',tr);if(!r.value||r.dataset.auto){r.value=isSale?(it.saleRate||''):(it.purRate||'');r.dataset.auto='1'}$('[name=gstSel]',tr).value=(it.gst===undefined||it.gst===''||it.gst==='auto')?'auto':String(it.gst);const bi=$('[name=batch]',tr);bi.setAttribute('list','dlb-'+it.id);if(VT[type].dir<0&&!bi.value){const bt=stockAt('9999-12-31')[it.id]?.bt||{};const first=Object.entries(bt).find(([b,q])=>b&&q>0);if(first)bi.value=first[0]}}}if(e.target.name==='rate')delete e.target.dataset.auto;recalc()});
  f.addEventListener('change',recalc);
- f.addEventListener('click',e=>{if(e.target.closest('[data-addrow]')){$('#lines').insertAdjacentHTML('beforeend',lineRow({}));const r=$$('#lines tr[data-row]').pop();$('[name=item]',r).focus()}
+ f.addEventListener('click',e=>{const nb=e.target.closest('[data-newitem]');if(nb){const tr=nb.closest('tr');const nm=$('[name=item]',tr);const ex=itemByName(nm.value);const fam=styleFamily(ex?ex.style:nm.value);const tpl=ex||fam[0]||null;
+   quickItem({style:tpl?.style||nm.value.trim(),size:$('[name=size]',tr)?.value.trim()||'',colour:$('[name=colour]',tr)?.value.trim()||'',template:tpl,purRate:isSale?undefined:($('[name=rate]',tr).value||undefined),saleRate:isSale?($('[name=rate]',tr).value||undefined):undefined},it=>{nm.value=it.name;tr.dataset.item='';nm.dispatchEvent(new Event('input',{bubbles:true}));$('[name=qty]',tr).focus()});return}
+  if(e.target.closest('[data-addrow]')){$('#lines').insertAdjacentHTML('beforeend',lineRow({}));const r=$$('#lines tr[data-row]').pop();$('[name=item]',r).focus()}
   if(e.target.closest('[data-delrow]')){const rows=$$('#lines tr[data-row]');if(rows.length>1)e.target.closest('tr').remove();else $$('input',rows[0]).forEach(i=>i.value='');recalc()}});
  if(v){partyChange()}else recalc();
+ $$('#lines tr[data-row]').forEach(tr=>{const it=resolveRow(tr);tr.dataset.item=it?.id||''});
  $('#gridBtn').onclick=()=>gridEntry(type,rowsAdded=>{const rows=$$('#lines tr[data-row]');for(const r of rows)if(!$('[name=item]',r).value)r.remove();for(const l of rowsAdded)$('#lines').insertAdjacentHTML('beforeend',lineRow(l));if(!$$('#lines tr[data-row]').length)$('#lines').insertAdjacentHTML('beforeend',lineRow({}));formDirty=true;recalc()});
  $('#delV')&&($('#delV').onclick=()=>confirmBox('Delete this voucher?',`${VT[type].name} ${v.no} will be removed from your books and stock.`,'Delete',async()=>{await del('vouchers',v.id);toast('Voucher deleted');formDirty=false;go('daybook',{},false)}));
  f.onsubmit=async e=>{e.preventDefault();const {fd,party,lines}=recalc();const err=$('#vErr');err.textContent='';
   if(!party){err.textContent='Choose a party ledger that exists.';$('#v_party').focus();return}
-  const bad=lines.find(l=>l._name&&!l.item);if(bad){err.textContent=`Item “${bad._name}” is not in your stock items.`;return}
+  const bad=lines.find(l=>l._name&&!l.item);if(bad){err.textContent=`“${[bad._name,bad._colour,bad._size].filter(Boolean).join(' / ')}” is not a stock item yet. Pick a size and colour, or press Create this item.`;return}
   if(!lines.some(l=>l.item&&l.qty>0)){err.textContent='Add at least one item with a quantity.';return}
   const dup=Object.values(S.vouchers).find(x=>x.type===type&&x.no===fd.no.trim()&&x.id!==v?.id);if(dup){err.textContent='This number is already used. Change it.';return}
   const nn=nextNo(type,fd.date);
   const out={...(v||{}),id:v?.id||uid('V'),type,no:fd.no.trim(),date:fd.date,party:party.id,pos:fd.pos,ledger:fd.ledger,gstin:party.gstin||'',partyState:party.state||'',
    supInv:fd.supInv||'',supDate:fd.supDate||'',refBill:fd.refBill||'',reason:fd.reason||'',transporter:fd.transporter||'',lr:fd.lr||'',vehicle:fd.vehicle||'',ewb:fd.ewb||'',narr:fd.narr||'',
-   lines:lines.map(l=>({item:l.item,godown:l.godown,batch:l.batch,qty:l.qty,rate:l.rate,disc:l.disc,gstSel:l.gstSel})),created:v?.created||Date.now(),fy:fyOf(fd.date),seq:v?.seq||(fd.no.trim()===nn.no?nn.seq:0)};
+   lines:lines.map(l=>({item:l.item,desc:l.desc||'',godown:l.godown,batch:l.batch,qty:l.qty,rate:l.rate,disc:l.disc,gstSel:l.gstSel})),created:v?.created||Date.now(),fy:fyOf(fd.date),seq:v?.seq||(fd.no.trim()===nn.no?nn.seq:0)};
   if(isSale&&type==='sales'){const st=stockAt('9999-12-31');const short=out.lines.filter(l=>(st[l.item]?.qty||0)+(v?.lines?.filter(x=>x.item===l.item).reduce((a,x)=>a+x.qty,0)||0)<l.qty);if(short.length)toast('Note: '+short.length+' item(s) go below zero stock.')}
   computeInv(out,{company:S.company,items:S.items});
   await put('vouchers',out);formDirty=false;toast(`${VT[type].name} ${out.no} saved`);
@@ -810,7 +870,7 @@ function invoiceHTML(v){
   ${v.transporter?`<tr><td>Transporter</td><td>${esc(v.transporter)}</td></tr>`:''}${v.lr?`<tr><td>LR no.</td><td>${esc(v.lr)}</td></tr>`:''}${v.vehicle?`<tr><td>Vehicle</td><td>${esc(v.vehicle)}</td></tr>`:''}${v.ewb?`<tr><td>E-way bill</td><td>${esc(v.ewb)}</td></tr>`:''}</table></td></tr>
  <tr><td colspan="2"><b>${v.type==='purchase'||v.type==='debitnote'?'Supplier':'Bill to / Ship to'}:</b> ${esc(p.name)}<br>${esc([p.address,p.city,p.pincode].filter(Boolean).join(', '))}<br>GSTIN: ${esc(v.gstin||'Unregistered')} · State: ${esc(STATE_NAME[v.partyState]||'')} ${v.partyState?'('+v.partyState+')':''}${p.phone?' · Ph: '+esc(p.phone):''}</td></tr></table>
  <table style="margin-top:6px"><thead><tr><th>#</th><th>Description of goods</th>${cols?ip.map(([,lb])=>`<th>${esc(lb)}</th>`).join(''):''}<th>HSN</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Disc%</th><th class="n">Taxable</th>${inter?'<th class="n">IGST</th>':'<th class="n">CGST</th><th class="n">SGST</th>'}<th class="n">Amount</th></tr></thead><tbody>
- ${v.lines.map((l,i)=>{const it=S.items[l.item]||{};const brief=ip.map(([k,lb])=>{const x=pv(l,it,k);return x?`${lb}: ${x}`:''}).filter(Boolean).join(' · ');return `<tr><td>${i+1}</td><td>${esc(l.name||it.name)}${!cols&&brief?`<br><span style="color:#555">${esc(brief)}</span>`:''}</td>${cols?ip.map(([k])=>`<td style="white-space:nowrap">${esc(pv(l,it,k))}</td>`).join(''):''}<td>${esc(l.hsn)}</td><td class="n">${inr(l.qty,0)} ${esc(l.unit)}</td><td class="n">${inr(l.rate)}</td><td class="n">${l.disc?inr(l.disc):''}</td><td class="n">${inr(l.taxable)}</td>${inter?`<td class="n">${inr(l.igst)}<br>@${l.gst}%</td>`:`<td class="n">${inr(l.cgst)}<br>@${l.gst/2}%</td><td class="n">${inr(l.sgst)}<br>@${l.gst/2}%</td>`}<td class="n">${inr(l.taxable+l.cgst+l.sgst+l.igst)}</td></tr>`}).join('')}
+ ${v.lines.map((l,i)=>{const it=S.items[l.item]||{};const brief=ip.map(([k,lb])=>{const x=pv(l,it,k);return x?`${lb}: ${x}`:''}).filter(Boolean).join(' · ');return `<tr><td>${i+1}</td><td>${esc(l.name||it.name)}${l.desc?`<br><i>${esc(l.desc)}</i>`:''}${!cols&&brief?`<br><span style="color:#555">${esc(brief)}</span>`:''}</td>${cols?ip.map(([k])=>`<td style="white-space:nowrap">${esc(pv(l,it,k))}</td>`).join(''):''}<td>${esc(l.hsn)}</td><td class="n">${inr(l.qty,0)} ${esc(l.unit)}</td><td class="n">${inr(l.rate)}</td><td class="n">${l.disc?inr(l.disc):''}</td><td class="n">${inr(l.taxable)}</td>${inter?`<td class="n">${inr(l.igst)}<br>@${l.gst}%</td>`:`<td class="n">${inr(l.cgst)}<br>@${l.gst/2}%</td><td class="n">${inr(l.sgst)}<br>@${l.gst/2}%</td>`}<td class="n">${inr(l.taxable+l.cgst+l.sgst+l.igst)}</td></tr>`}).join('')}
  <tr><td></td><td><b>Total</b></td>${cols?ip.map(()=>'<td></td>').join(''):''}<td></td><td class="n"><b>${inr(v.tot.qty,0)}</b></td><td></td><td></td><td class="n"><b>${inr(v.tot.taxable)}</b></td>${inter?`<td class="n"><b>${inr(v.tot.igst)}</b></td>`:`<td class="n"><b>${inr(v.tot.cgst)}</b></td><td class="n"><b>${inr(v.tot.sgst)}</b></td>`}<td class="n"><b>${inr(v.tot.taxable+v.tot.cgst+v.tot.sgst+v.tot.igst)}</b></td></tr>
  <tr><td colspan="${(inter?8:9)+xc}" class="n">Round off</td><td class="n">${inr(v.tot.round)}</td></tr>
  <tr><td colspan="${(inter?8:9)+xc}" class="n"><b>Grand total</b></td><td class="n"><b>₹${inr(v.tot.total)}</b></td></tr></tbody></table>${sizeSummary}
@@ -878,14 +938,14 @@ function itemFields(i){return `
  <div class="f"><label for="i_season">Season</label><select id="i_season" name="season">${['All season','Summer','Winter','Festive'].map(x=>`<option ${i.season===x?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="f"><label for="i_unit">Unit</label><select id="i_unit" name="unit">${['PCS','SET','DOZ','BOX'].map(x=>`<option ${(i.unit||'PCS')===x?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="f"><label for="i_hsn">HSN code</label><input id="i_hsn" name="hsn" list="dl-hsn" value="${esc(i.hsn)}"></div>
- <div class="f"><label for="i_gst">GST rate</label><select id="i_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${String(i.gst??'auto')===g?'selected':''}>${g==='auto'?'Auto by price (5% / 18%)':g+'%'}</option>`).join('')}</select></div>
+ <div class="f"><label for="i_gst">GST rate</label><select id="i_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${String(i.gst??'auto')===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
  <div class="f"><label for="i_pr">Purchase rate</label><input id="i_pr" name="purRate" inputmode="decimal" value="${i.purRate??''}"></div>
  <div class="f"><label for="i_sr">Selling rate (wholesale)</label><input id="i_sr" name="saleRate" inputmode="decimal" value="${i.saleRate??''}"></div>
  <div class="f"><label for="i_mrp">MRP</label><input id="i_mrp" name="mrp" inputmode="decimal" value="${i.mrp??''}"></div>
  <div class="f"><label for="i_ro">Reorder level (pcs)</label><input id="i_ro" name="reorder" inputmode="numeric" value="${i.reorder??''}"></div>
  ${customParams().map(c=>`<div class="f"><label for="i_${c.key}">${esc(c.label)}</label><input id="i_${c.key}" name="${c.key}" list="dl-${c.key}" value="${esc(i[c.key])}"></div>`).join('')}`}
 VIEWS['item-form']={form:true,render:p=>{const i=p.id?S.items[p.id]:{gst:'auto',unit:'PCS',gender:'Boys'};if(!i)return head('Item not found','');
- return `${head(p.id?'Alter stock item':'Create stock item','One item is one style in one colour and one size. To create a full size set at once, use Size & colour set.',p.id?`<button class="btn danger" type="button" id="delI">Delete</button>`:'<button class="btn" type="button" data-go="variants">Size &amp; colour set</button>')}
+ return `${head(p.id?'Alter stock item':'Create stock item','One item is one style in one colour and one size. To create a full size set at once, use Size & colour set.','<button class="btn" type="button" id="newParam">New parameter</button>'+(p.id?`<button class="btn danger" type="button" id="delI">Delete</button>`:'<button class="btn" type="button" data-go="variants">Size &amp; colour set</button>'))}
  <form id="itf" class="card" data-save data-enter><div class="form">${itemFields(i)}</div>
  <div class="sec-t">Opening stock</div><div class="form">
  <div class="f"><label for="i_oq">Quantity</label><input id="i_oq" name="opQty" inputmode="decimal" value="${i.opQty??''}"></div>
@@ -897,10 +957,11 @@ VIEWS['item-form']={form:true,render:p=>{const i=p.id?S.items[p.id]:{gst:'auto',
   $('#i_name').addEventListener('input',()=>nameTouched=true);
   const auto=()=>{if(!nameTouched)$('#i_name').value=[$('#i_style').value,$('#i_col').value,$('#i_size').value].filter(Boolean).join(' - ');const ag=ageFromSize($('#i_size').value);if(ag)$('#i_age').value=ag};
   ['i_style','i_col','i_size'].forEach(id=>$('#'+id).addEventListener('input',auto));
+  $('#newParam').onclick=()=>promptBox('Add an item parameter','Parameter name','e.g. Print, Neck type, Sleeve',async name=>{const keep=Object.fromEntries(new FormData(f));const cp=[...(S.company.customParams||[])];if(cp.some(x=>x.toLowerCase()===name.toLowerCase())){toast('This parameter already exists.');return}cp.push(name);await put('company',{...S.company,customParams:cp});render();const f2=$('#itf');for(const [k,v] of Object.entries(keep)){const el=f2.elements[k];if(el&&!(el instanceof RadioNodeList))el.value=v}formDirty=true;const nk=slugKey(name);f2.elements[nk]?.focus();toast(name+' added to every item')});
   $('#delI')&&($('#delI').onclick=()=>{if(Object.values(S.vouchers).some(v=>(v.lines||[]).some(l=>l.item===i.id))){toast('This item is used in vouchers and cannot be deleted.');return}confirmBox('Delete item?',i.name+' will be removed.','Delete',async()=>{await del('items',i.id);formDirty=false;go('items',{},false)})});
   f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.name=d.name.trim();const ex=itemByName(d.name);if(ex&&ex.id!==i?.id){$('#iErr').textContent='An item with this name already exists.';return}
    for(const k of ['purRate','saleRate','mrp','reorder','opQty','opRate'])d[k]=d[k]===''?'':+d[k];
-   await put('items',{...(i||{}),...d,id:i?.id||uid('I')});formDirty=false;toast('Item saved');if(hist.length&&hist[hist.length-1].view==='vch')back();else go('items',{},false)}}};
+   await put('items',{...(i||{}),...d,id:i?.id||uid('I')});await rememberValues([d]);formDirty=false;toast('Item saved');if(hist.length&&hist[hist.length-1].view==='vch')back();else go('items',{},false)}}};
 VIEWS.variants={form:true,render:()=>`${head('Create a size & colour set','Make every size and colour of one style in one go. Each combination becomes its own stock item.')}
  <form id="vrf" class="card" data-save><div class="form">
  <div class="f"><label for="s_style">Style / design no.</label><input id="s_style" name="style" required placeholder="e.g. UT-TP-104"></div>
@@ -908,23 +969,23 @@ VIEWS.variants={form:true,render:()=>`${head('Create a size & colour set','Make 
  <div class="f"><label for="s_gender">For</label><select id="s_gender" name="gender"><option>Boys</option><option>Girls</option><option>Unisex</option></select></div>
  <div class="f"><label for="s_fab">Fabric</label><input id="s_fab" name="fabric" list="dl-fabric"></div>
  <div class="f"><label for="s_hsn">HSN</label><input id="s_hsn" name="hsn" list="dl-hsn"></div>
- <div class="f"><label for="s_gst">GST rate</label><select id="s_gst" name="gst"><option value="auto">Auto by price (5% / 18%)</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option></select></div>
+ <div class="f"><label for="s_gst">GST rate</label><select id="s_gst" name="gst"><option value="auto">Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option></select></div>
  <div class="f"><label for="s_pr">Purchase rate</label><input id="s_pr" name="purRate" inputmode="decimal"></div>
  <div class="f"><label for="s_sr">Selling rate</label><input id="s_sr" name="saleRate" inputmode="decimal"></div>
  <div class="f"><label for="s_mrp">MRP</label><input id="s_mrp" name="mrp" inputmode="decimal"></div>
  <div class="f"><label for="s_ro">Reorder level per SKU</label><input id="s_ro" name="reorder" inputmode="numeric"></div>
  ${customParams().map(c=>`<div class="f"><label for="s_${c.key}">${esc(c.label)}</label><input id="s_${c.key}" name="${c.key}" list="dl-${c.key}"></div>`).join('')}
  <div class="f w2"><label for="s_col">Colours (comma separated)</label><input id="s_col" name="colours" placeholder="Navy, Grey Melange, Black" required></div></div>
- <div class="sec-t">Sizes</div><div class="chips" id="sizeChips">${[...SIZES_AGE,...SIZES_NUM].map(s=>`<button type="button" class="chip" data-size="${s}">${s}</button>`).join('')}</div>
+ <div class="sec-t">Sizes</div><div class="chips" id="sizeChips">${LIST('size').map(s=>`<button type="button" class="chip" data-size="${s}">${s}</button>`).join('')}</div>
  <p class="hint" id="vrCount">Pick sizes and enter colours.</p>
  <div class="bar"><button class="btn pri" type="submit">Create items</button></div></form>`,
  after:()=>{refreshLists();const f=$('#vrf');const sizes=new Set();
   const cnt=()=>{const cols=$('#s_col').value.split(',').map(s=>s.trim()).filter(Boolean);$('#vrCount').textContent=`${sizes.size} sizes × ${cols.length} colours = ${sizes.size*cols.length} items`};
   $('#sizeChips').onclick=e=>{const b=e.target.closest('[data-size]');if(!b)return;b.classList.toggle('on');b.classList.contains('on')?sizes.add(b.dataset.size):sizes.delete(b.dataset.size);cnt()};$('#s_col').oninput=cnt;
   f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));const cols=d.colours.split(',').map(s=>s.trim()).filter(Boolean);if(!sizes.size){toast('Pick at least one size.');return}
-   let n=0,skip=0;const order=[...SIZES_AGE,...SIZES_NUM];for(const c of cols)for(const s of order.filter(x=>sizes.has(x))){const name=`${d.style} - ${c} - ${s}`;if(itemByName(name)){skip++;continue}
+   let n=0,skip=0;const order=LIST('size');for(const c of cols)for(const s of order.filter(x=>sizes.has(x))){const name=`${d.style} - ${c} - ${s}`;if(itemByName(name)){skip++;continue}
     await put('items',{id:uid('I'),name,style:d.style,category:d.category,gender:d.gender,fabric:d.fabric,hsn:d.hsn,gst:d.gst,colour:c,size:s,ageGroup:ageFromSize(s),unit:'PCS',season:'All season',purRate:d.purRate===''?'':+d.purRate,saleRate:d.saleRate===''?'':+d.saleRate,mrp:d.mrp===''?'':+d.mrp,reorder:d.reorder===''?'':+d.reorder,code:'',...Object.fromEntries(customParams().map(c=>[c.key,d[c.key]||'']))});n++}
-   formDirty=false;toast(`${n} items created${skip?`, ${skip} already existed`:''}`);go('items',{q:d.style},false)}}};
+   await rememberValues(cols.map(c=>({...d,colour:c})));formDirty=false;toast(`${n} items created${skip?`, ${skip} already existed`:''}`);go('items',{q:d.style},false)}}};
 VIEWS.items={render:p=>{const st=stockAt(P.to);const q=(p.q||'').toLowerCase();
  const list=Object.values(S.items).filter(i=>!q||[i.name,i.style,i.category,i.colour,i.size,i.code,...customParams().map(c=>i[c.key])].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
  return `${head('Stock items',`${list.length} items · stock as at ${fmtD(P.to)}`,`<button class="btn pri" type="button" data-go="item-form">Create item</button><button class="btn" type="button" data-go="variants">Size &amp; colour set</button>${exportBtn('stock-items')}`)}
@@ -1019,7 +1080,7 @@ const BASE_PARAMS=[['category','Category'],['style','Style'],['gender','For'],['
 const slugKey=l=>'x_'+String(l).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 function customParams(){return (S.company?.customParams||[]).filter(Boolean).map(label=>({key:slugKey(label),label}))}
 function PARAMSf(){return [...BASE_PARAMS,...customParams().map(c=>[c.key,c.label])]}
-const SIZE_ORDER=()=>[...SIZES_AGE,...SIZES_NUM];
+const SIZE_ORDER=()=>LIST('size');
 function sortVals(key,vals){if(key==='size'){const o=SIZE_ORDER();return vals.sort((a,b)=>{const x=o.indexOf(a),y=o.indexOf(b);return(x<0?99:x)-(y<0?99:y)||String(a).localeCompare(String(b))})}return vals.sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}))}
 function filterBar(p,keys){return `<div class="bar">${keys.map(([k,lbl])=>{const vals=[...new Set(Object.values(S.items).map(i=>i[k]).filter(Boolean))].sort();return `<div class="f"><label for="fl_${k}">${lbl}</label><select id="fl_${k}" data-flt="${k}"><option value="">All</option>${vals.map(x=>`<option ${p[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>`}).join('')}</div>`}
 const fltItems=p=>Object.values(S.items).filter(i=>PARAMSf().every(([k])=>!p[k]||i[k]===p[k]));
@@ -1151,7 +1212,7 @@ VIEWS.brs={form:true,render:p=>{const banks=ledgersIn('bank','bod');const id=p.i
 /* ---------- company & backup ---------- */
 VIEWS.company={form:true,render:()=>{const sampleN=[...Object.values(S.ledgers),...Object.values(S.items),...Object.values(S.vouchers)].filter(x=>x.sample).length;
  return `${head('Company & GST setup','These details print on every tax invoice.')}
- <form id="cf" class="card" data-save data-enter><div class="form">${companyFields(S.company)}</div><div class="bar"><button class="btn pri" type="submit">Save company details</button><span class="hint">GST rule used: Auto rate gives 5% for garments with a net sale price up to ₹2,500 per piece and 18% above it. Override per item or per line when needed.</span></div></form>
+ <form id="cf" class="card" data-save data-enter><div class="form">${companyFields(S.company)}</div><div class="bar"><button class="btn pri" type="submit">Save company details</button><span class="hint">${gstRuleText()} Change the rule in Settings, or override per item or per line.</span></div></form>
  ${CLOUD.sb?`<div class="card" style="margin-top:14px"><div class="sec-t" style="margin-top:0">Sync</div><p class="muted">Signed in as ${esc(CLOUD.user?.email||'')} · ${CLOUD.outbox.length?CLOUD.outbox.length+' changes waiting to sync':'everything is synced'}.</p><div class="bar"><button class="btn" type="button" onclick="flush();pullAll()">Sync now</button><button class="btn danger" type="button" onclick="cloudSignOut()">Sign out</button></div></div>`:''}
  ${sampleN?`<div class="card" style="margin-top:14px"><div class="sec-t" style="margin-top:0">Sample data</div><p class="muted">${sampleN} sample records (parties, items and vouchers) are in your books. Remove them before you start real entries.</p><button class="btn danger" type="button" id="rmSample">Remove sample data</button></div>`:''}`},
  after:()=>{$('#cf').onsubmit=async e=>{e.preventDefault();const c=readCompany(e.target);if(c.gstin&&!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(c.gstin)){toast('Check the GSTIN format.');return}await put('company',c);formDirty=false;toast('Company details saved');render()};
@@ -1159,6 +1220,82 @@ VIEWS.company={form:true,render:()=>{const sampleN=[...Object.values(S.ledgers),
    const vs=Object.values(S.vouchers).filter(x=>x.sample),is=Object.values(S.items).filter(x=>x.sample),ls=Object.values(S.ledgers).filter(x=>x.sample);let n=0;
    for(const v of vs){await del('vouchers',v.id);n++}for(const i of is){if(!Object.values(S.vouchers).some(v=>v.lines?.some(l=>l.item===i.id))){await del('items',i.id);n++}}
    for(const l of ls){if(!Object.values(S.vouchers).some(v=>v.entries?.some(e=>e.l===l.id))){await del('ledgers',l.id);n++}}toast(n+' sample records removed');render()}))}};
+
+/* ---------- settings ---------- */
+const APP_BUILD='__APP_BUILD__';
+const ERRLOG=[];window.addEventListener('error',e=>ERRLOG.push(new Date().toLocaleTimeString()+'  '+(e.message||'error')));window.addEventListener('unhandledrejection',e=>ERRLOG.push(new Date().toLocaleTimeString()+'  '+(e.reason?.message||e.reason||'rejected')));
+function devOn(){try{return localStorage.getItem('dj-dev')==='1'}catch(e){return false}}
+function devSet(v){try{localStorage.setItem('dj-dev',v?'1':'0')}catch(e){}}
+const DEV_COLS=[['company','Company settings'],['ledgers','Ledgers'],['items','Stock items'],['vouchers','Vouchers']];
+function devLabel(col,x){return col==='ledgers'||col==='items'?x.name:col==='vouchers'?`${VT[x.type]?.name||x.type} ${x.no} · ${fmtD(x.date)}`:'Company'}
+VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();const g=GST_RULE;
+ const box=(k,l)=>`<label class="chk"><input type="checkbox" name="bc_${k}" ${bc[k]?'checked':''}>${esc(l)}</label>`;
+ const dev=devOn();const n=k=>Object.keys(S[k]||{}).length;
+ return `${head('Settings','Options for the whole app. With cloud sync, saved settings reach every device.','<button class="btn" type="button" data-go="company">Company &amp; GST details</button>')}
+ <form id="stf" class="card" data-save>
+ <div class="sec-t" style="margin-top:0">Dropdown lists</div>
+ <p class="hint">One value per line. These are the choices offered when you create items and enter bills. A new value typed on an item is added here automatically.</p>
+ <div class="form">${listKeys().map(([k,l])=>`<div class="f"><label for="ls_${k}">${esc(l)}</label><textarea class="st-ta" id="ls_${k}" name="list_${k}" rows="9">${esc(LIST(k).join('\n'))}</textarea></div>`).join('')}</div>
+ <div class="sec-t">Item parameters</div>
+ <div class="form"><div class="f w4"><label for="st_cp">Extra item parameters (one per line)</label><textarea class="st-ta" style="min-height:70px" id="st_cp" name="customParams" rows="3" placeholder="Print&#10;Neck type&#10;Sleeve">${esc((c.customParams||[]).join('\n'))}</textarea><span class="hint">Each one becomes a field on every stock item, a dropdown list above, a filter on reports and an axis for the parameter matrix.</span></div></div>
+ <div class="sec-t">Bill entry screen (sales and purchase)</div>
+ <div class="chips">${box('size','Size under each item')}${box('colour','Colour under each item')}${box('desc','Description under each item')}${box('godown','Godown column')}${box('batch','Batch / lot column')}${box('disc','Discount column')}${box('quick','Offer “Create this item” for new items')}</div>
+ <div class="sec-t">Bill printing</div>
+ <div class="form"><div class="f w4"><label>Item details printed on purchase and sale bills</label><div class="chips">${invParamOptions().map(([k,l])=>`<label class="chk"><input type="checkbox" name="invParams" value="${k}" ${(c.invParams||['category','size','colour','batch']).includes(k)?'checked':''}>${esc(l)}</label>`).join('')}</div><span class="hint">A description typed on a bill line always prints under the item.</span></div>
+ <div class="f"><label for="st_lay">Show them as</label><select id="st_lay" name="invLayout"><option value="line" ${c.invLayout!=='columns'?'selected':''}>A line under each item</option><option value="columns" ${c.invLayout==='columns'?'selected':''}>Separate columns</option></select></div>
+ <div class="f"><label for="st_grp">Size summary</label><select id="st_grp" name="invSizeSummary"><option value="no">No size summary</option><option value="yes" ${c.invSizeSummary==='yes'?'selected':''}>Add style × size summary</option></select></div>
+ <div class="f w2"><label for="st_terms">Terms printed on bills</label><input id="st_terms" name="terms" value="${esc(c.terms||'')}"></div></div>
+ <div class="sec-t">GST auto rate</div>
+ <div class="form"><div class="f"><label for="st_gl">Price limit per piece (₹)</label><input id="st_gl" name="gLimit" inputmode="decimal" value="${g.limit}"></div>
+ <div class="f"><label for="st_glo">Rate up to the limit</label><select id="st_glo" name="gLo">${[0,5,12,18,28].map(x=>`<option ${x===g.lo?'selected':''} value="${x}">${x}%</option>`).join('')}</select></div>
+ <div class="f"><label for="st_ghi">Rate above the limit</label><select id="st_ghi" name="gHi">${[0,5,12,18,28].map(x=>`<option ${x===g.hi?'selected':''} value="${x}">${x}%</option>`).join('')}</select></div>
+ <div class="f w4"><span class="hint">Applies to new and altered bills. Bills already saved keep their tax.</span></div></div>
+ <div class="sec-t">Voucher numbering</div>
+ <div class="form">${Object.entries(VT).map(([k,t])=>`<div class="f"><label for="pre_${k}">${esc(t.name)} prefix</label><input id="pre_${k}" name="pre_${k}" value="${esc(k==='sales'?(c.invPrefix||'UT'):(c.prefixes?.[k]||t.pre))}"></div>`).join('')}
+ <div class="f w4"><span class="hint">Numbers look like PREFIX/${fyOf(todayISO())}/0001 and restart every financial year.</span></div></div>
+ <div class="bar"><button class="btn pri" type="submit">Save settings <span style="opacity:.7">Ctrl+S</span></button><span class="hint" id="stErr"></span></div></form>
+ <div class="card" style="margin-top:14px"><div class="sec-t" style="margin-top:0">Developer options</div>
+ <label class="chk"><input type="checkbox" id="devT" ${dev?'checked':''}>Show developer options on this device</label>
+ ${dev?`<div class="dev-kv" style="margin-top:12px"><span class="muted">App version</span><span>${APP_BUILD.startsWith('__')?'web':esc(APP_BUILD)}</span>
+  <span class="muted">Data mode</span><span>${CLOUD.sb?'Cloud sync · '+esc(CLOUD.user?.email||''):(DB?'Claude page storage':'This device only')}</span>
+  <span class="muted">Records</span><span>${n('ledgers')} ledgers · ${n('items')} items · ${n('vouchers')} vouchers</span>
+  <span class="muted">Waiting to sync</span><span>${CLOUD.outbox?.length||0}</span></div>
+ <div class="sec-t">Record inspector</div><p class="hint">See and change the raw data of one record. Changes here skip the usual checks, so take a backup first.</p>
+ <div class="bar"><div class="f"><label for="dvCol">Type</label><select id="dvCol">${DEV_COLS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
+ <div class="f" style="flex-basis:300px"><label for="dvId">Record</label><select id="dvId"></select></div><button class="btn" type="button" id="dvLoad">Open</button></div>
+ <textarea id="dvJson" class="st-ta" rows="14" spellcheck="false" aria-label="Record data"></textarea>
+ <div class="bar"><button class="btn" type="button" id="dvSave">Save record</button><button class="btn danger" type="button" id="dvDel">Delete record</button><span class="hint" id="dvMsg"></span></div>
+ <div class="sec-t">Maintenance</div>
+ <div class="bar"><button class="btn" type="button" id="dvRecalc">Recalculate all vouchers</button>${CLOUD.sb?'<button class="btn" type="button" id="dvSync">Sync now</button><button class="btn" type="button" id="dvRepull">Download everything again</button>':''}<button class="btn" type="button" data-go="backup">Backup and restore</button></div>
+ <div class="sec-t">Error log</div><div class="dev-log">${ERRLOG.length?esc(ERRLOG.slice(-50).join('\n')):'No errors since the app opened.'}</div>`:''}</div>`},
+ after:()=>{const f=$('#stf');const c=S.company||{};
+  f.onsubmit=async e=>{e.preventDefault();const fd=new FormData(f);const err=$('#stErr');err.textContent='';const lines=x=>String(x||'').split(/\r?\n/).map(y=>y.trim()).filter(Boolean);
+   const limit=+fd.get('gLimit');if(!(limit>0)){err.textContent='Enter a price limit above zero.';$('#st_gl').focus();return}
+   const cp=[...new Set(lines(fd.get('customParams')))];
+   const lists={...(c.lists||{})};for(const [k] of listKeys())if(fd.has('list_'+k))lists[k]=[...new Set(lines(fd.get('list_'+k)))];
+   const prefixes={};for(const k of Object.keys(VT))if(k!=='sales'){const p=String(fd.get('pre_'+k)||'').trim().replace(/\//g,'-');if(p&&p!==VT[k].pre)prefixes[k]=p}
+   const bill={};for(const k of Object.keys(BILL_DEF))bill[k]=fd.has('bc_'+k);
+   await put('company',{...c,lists,customParams:cp,bill,invParams:fd.getAll('invParams'),invLayout:fd.get('invLayout'),invSizeSummary:fd.get('invSizeSummary'),terms:fd.get('terms'),gstRule:{limit,lo:+fd.get('gLo'),hi:+fd.get('gHi')},prefixes,invPrefix:String(fd.get('pre_sales')||'').trim().replace(/\//g,'-')||'UT'});
+   formDirty=false;toast('Settings saved');render()};
+  $('#devT').onchange=e=>{devSet(e.target.checked);render()};
+  if(!devOn())return;
+  const fill=()=>{const col=$('#dvCol').value;const recs=col==='company'?[['company','Company']]:Object.values(S[col]||{}).map(x=>[x.id,devLabel(col,x)]).sort((a,b)=>a[1].localeCompare(b[1]));$('#dvId').innerHTML=recs.map(([id,l])=>`<option value="${esc(id)}">${esc(l)}</option>`).join('');$('#dvJson').value='';$('#dvMsg').textContent=''};
+  const get=()=>{const col=$('#dvCol').value,id=$('#dvId').value;return col==='company'?S.company:S[col]?.[id]};
+  $('#dvCol').onchange=fill;fill();
+  $('#dvLoad').onclick=()=>{const r=get();$('#dvJson').value=r?JSON.stringify(r,null,2):'';$('#dvMsg').textContent=r?'':'Nothing to show.'};
+  $('#dvSave').onclick=async()=>{const col=$('#dvCol').value;let o;try{o=JSON.parse($('#dvJson').value)}catch(e){$('#dvMsg').textContent='This is not valid JSON: '+e.message;return}
+   if(!o||typeof o!=='object'||Array.isArray(o)){$('#dvMsg').textContent='The record must be a JSON object.';return}
+   if(col!=='company'&&o.id!==$('#dvId').value){$('#dvMsg').textContent='Keep the id unchanged.';return}
+   await put(col,o);$('#dvMsg').textContent='Saved.';toast('Record saved')};
+  $('#dvDel').onclick=()=>{const col=$('#dvCol').value,id=$('#dvId').value;if(col==='company'){$('#dvMsg').textContent='Company settings cannot be deleted.';return}const r=get();if(!r)return;
+   confirmBox('Delete this record?',devLabel(col,r)+' will be removed from your books on every device.','Delete',async()=>{await del(col,id);toast('Record deleted');render()})};
+  $('#dvRecalc').onclick=()=>confirmBox('Recalculate all vouchers?','Every voucher is worked out again from its lines. Bills with GST “Auto” lines take the current auto rate rule.','Recalculate',async()=>{let n=0;
+   for(const v of Object.values(S.vouchers)){const before=JSON.stringify(v);const x=JSON.parse(before);if(VT[x.type]?.inv)computeInv(x,{company:S.company,items:S.items});else computeAcc(x);if(JSON.stringify(x)!==before){await put('vouchers',x);n++}}
+   toast(n?n+' vouchers updated':'All vouchers were already correct');render()});
+  $('#dvSync')&&($('#dvSync').onclick=()=>{flush();pullAll();toast('Syncing…')});
+  $('#dvRepull')&&($('#dvRepull').onclick=()=>{if(CLOUD.outbox.length){toast(CLOUD.outbox.length+' changes have not synced yet. Connect to the internet first.');return}
+   confirmBox('Download everything again?','This device forgets its saved copy and downloads all records from the cloud.','Download',async()=>{await IDB.set('state',null);location.reload()})});
+ }};
 
 /* ---------- grid entry for invoices ---------- */
 function gridEntry(type,onDone){

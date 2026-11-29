@@ -20,6 +20,10 @@ for (const [from, to] of Object.entries(swaps)) {
   app = app.replace(from, to);
 }
 
+// Version shown under Settings > Developer options.
+const build = process.env.GITHUB_RUN_NUMBER ? `1.0.${process.env.GITHUB_RUN_NUMBER}` : 'dev';
+app = app.replace("'__APP_BUILD__'", JSON.stringify(build));
+
 // Cloud settings: environment variables win (CI), else src/config.js.
 let config = fs.readFileSync(src('config.js'), 'utf8');
 if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
