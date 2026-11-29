@@ -1,0 +1,6 @@
+{
+  "appId": "com.djimpex.books",
+  "appName": "DJ Impex Books",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

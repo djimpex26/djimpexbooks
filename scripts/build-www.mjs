@@ -1,0 +1,42 @@
+// Builds www/ (used by the Windows app, the Android app and the web version) from src/app.html.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const src = p => path.join(root, 'src', p);
+const out = path.join(root, 'www');
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, 'vendor'), { recursive: true });
+
+let app = fs.readFileSync(src('app.html'), 'utf8');
+const swaps = {
+  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js': 'vendor/html2canvas.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js': 'vendor/jspdf.umd.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js': 'vendor/xlsx.full.min.js',
+};
+for (const [from, to] of Object.entries(swaps)) {
+  if (!app.includes(from)) throw new Error('Library tag not found: ' + from);
+  app = app.replace(from, to);
+}
+
+// Cloud settings: environment variables win (CI), else src/config.js.
+let config = fs.readFileSync(src('config.js'), 'utf8');
+if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
+  config = `window.DJ_CLOUD=${JSON.stringify({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY, company: process.env.DJ_COMPANY || 'main' })};\n`;
+}
+fs.writeFileSync(path.join(out, 'config.js'), config);
+
+for (const f of fs.readdirSync(src('vendor'))) fs.copyFileSync(src('vendor/' + f), path.join(out, 'vendor', f));
+if (fs.existsSync(path.join(root, 'assets', 'icon.png'))) fs.copyFileSync(path.join(root, 'assets', 'icon.png'), path.join(out, 'icon.png'));
+
+const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="icon.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+</head><body>
+${app}
+</body></html>`;
+fs.writeFileSync(path.join(out, 'index.html'), doc);
+console.log('www/ built:', fs.readdirSync(out).join(', '));

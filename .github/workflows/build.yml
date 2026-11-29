@@ -1,0 +1,83 @@
+name: Build apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Build web files
+        run: npm run build:www
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      - run: npx cap add android
+      - name: App icon
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#fff6f2' --splashBackgroundColor '#fff6f2'
+        continue-on-error: true
+      - run: npx cap sync android
+      - name: Use the shared signing key so new builds install over old ones
+        run: mkdir -p ~/.android && cp android-keys/debug.keystore ~/.android/debug.keystore
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk DJ-Impex-Books.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: DJ-Impex-Books.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build Windows app
+        run: npm run dist:win
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: dist/*.exe
+
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: DJ Impex Books 1.0.${{ github.run_number }}
+          body: |
+            Android: download DJ-Impex-Books.apk on your phone and open it (allow installs from this source when asked).
+            Windows: run the Setup .exe to install, or use the portable .exe without installing.
+          files: out/*

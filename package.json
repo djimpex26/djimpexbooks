@@ -1,0 +1,35 @@
+{
+  "name": "djimpex-books",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Accounting, GST and garment inventory for D J IMPEX (Urban Tomato)",
+  "author": "D J IMPEX",
+  "main": "electron/main.js",
+  "scripts": {
+    "build:www": "node scripts/build-www.mjs",
+    "desktop": "npm run build:www && electron .",
+    "dist:win": "npm run build:www && electron-builder --win --publish never",
+    "android:sync": "npm run build:www && npx cap sync android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "6.2.0",
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "6.2.0",
+    "electron": "31.7.7",
+    "electron-builder": "24.13.3"
+  },
+  "dependencies": {
+    "@capacitor/core": "6.2.0",
+    "@capacitor/filesystem": "6.0.2",
+    "@capacitor/share": "6.0.3"
+  },
+  "build": {
+    "appId": "com.djimpex.books",
+    "productName": "DJ Impex Books",
+    "files": ["electron/**", "www/**", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis", "portable"], "icon": "assets/icon.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "DJ Impex Books" },
+    "portable": { "artifactName": "DJ-Impex-Books-portable-${version}.exe" }
+  }
+}
