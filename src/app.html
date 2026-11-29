@@ -736,6 +736,7 @@ function styleWindow(o,onDone){
  const skuOf=(c,z)=>styleFamily(style).find(i=>lc(i.colour)===lc(c)&&lc(i.size)===lc(z));
  const st={sizes:sortVals('size',[...new Set(F.map(i=>i.size).filter(Boolean))]),colours:[...new Set(F.map(i=>i.colour).filter(Boolean))],mrp:{},rate:{},prate:{},qty:{},on:{}};
  for(const z of st.sizes){const a=F.filter(i=>i.size===z);const pick=k=>{const x=a.find(i=>i[k]!==''&&i[k]!=null);return x?x[k]:''};st.mrp[z]=pick('mrp');st.rate[z]=bill&&!sale?pick('purRate'):pick('saleRate');st.prate[z]=pick('purRate')}
+ if(!bill)for(const i of F)st.qty[i.colour+'|'+i.size]=i.opQty??'';
  if(bill)for(const l of blk.lines||[]){const it=S.items[l.item];if(!it)continue;st.qty[it.colour+'|'+it.size]=l.qty;st.rate[it.size]=l.rate}
  const stk=stockAt('9999-12-31');const bc=billCfg();const gs=String(tpl.gst??'auto');
  const fld=(n,l,val,extra='')=>`<div class="f"><label for="sw_${n}">${l}</label><input id="sw_${n}" name="${n}" value="${esc(val??'')}" ${extra}></div>`;
@@ -764,20 +765,19 @@ function styleWindow(o,onDone){
  const chips=()=>{const zs=sortVals('size',[...new Set([...LIST('size'),...st.sizes])]);const cs=[...new Set([...LIST('colour'),...st.colours])];
   $('#swSizes').innerHTML=zs.map(z=>`<button type="button" class="chip ${st.sizes.includes(z)?'on':''}" data-tz="${esc(z)}">${esc(z)}</button>`).join('');
   $('#swCols').innerHTML=cs.map(c=>`<button type="button" class="chip ${st.colours.includes(c)?'on':''}" data-tc="${esc(c)}">${esc(c)}</button>`).join('')};
- const rateRow=(k,label)=>`<tr class="pr"><th>${label} <button class="btn sm" type="button" data-fill="${k}" title="Copy the first value to empty boxes">fill →</button></th>${st.sizes.map(z=>`<td><input class="cell num grid-in" data-k="${k}" data-z="${esc(z)}" inputmode="decimal" value="${esc(st[k][z]??'')}" aria-label="${esc(label+' '+z)}"></td>`).join('')}${bill?'<td></td>':''}</tr>`;
+ const rateRow=(k,label)=>`<tr class="pr"><th>${label} <button class="btn sm" type="button" data-fill="${k}" title="Copy the first value to empty boxes">fill →</button></th>${st.sizes.map(z=>`<td><input class="cell num grid-in" data-k="${k}" data-z="${esc(z)}" inputmode="decimal" value="${esc(st[k][z]??'')}" aria-label="${esc(label+' '+z)}"></td>`).join('')}<td></td></tr>`;
  const draw=()=>{chips();
   if(!st.sizes.length||!st.colours.length){$('#swGrid').innerHTML='<p class="hint">Pick the sizes and colours of this style above.</p>';return}
-  $('#swGrid').innerHTML=`<table class="t sgrid"><thead><tr><th>Colour \\ Size</th>${st.sizes.map(z=>`<th class="n">${esc(z)}</th>`).join('')}${bill?'<th class="n">Total</th>':''}</tr>
+  $('#swGrid').innerHTML=`<table class="t sgrid"><thead><tr><th>Colour \\ Size</th>${st.sizes.map(z=>`<th class="n">${esc(z)}</th>`).join('')}<th class="n">Total</th></tr>
   ${rateRow('mrp','MRP')}${rateRow('rate',bill?(sale?'Sale rate':'Purchase rate'):'Sale rate')}${bill?'':rateRow('prate','Purchase rate')}</thead>
   <tbody>${st.colours.map(c=>`<tr><th>${esc(c)}</th>${st.sizes.map(z=>{const k=c+'|'+z;const it=skuOf(c,z);
-   if(bill)return `<td><input class="cell num grid-in" data-q="${esc(k)}" inputmode="numeric" value="${esc(st.qty[k]??'')}" aria-label="${esc(c+' size '+z+' quantity')}"><span class="mx-cell-stk">${it?'stk '+inr(stk[it.id]?.qty||0,0):'new'}</span></td>`;
-   return `<td class="c" style="text-align:center"><input type="checkbox" data-on="${esc(k)}" ${it||st.on[k]!==false?'checked':''} ${it?'disabled':''} aria-label="${esc(c+' size '+z)}"></td>`}).join('')}${bill?`<td class="c" data-rt="${esc(c)}"></td>`:''}</tr>`).join('')}</tbody>
-  ${bill?`<tfoot><tr><th>Total</th>${st.sizes.map(z=>`<td class="c" data-ct="${esc(z)}"></td>`).join('')}<td class="c" data-gt></td></tr></tfoot>`:''}</table>
-  <p class="hint">${bill?'Type the pieces for each colour and size. Enter moves to the next box. MRP changes are saved to the style.':'Ticked boxes become stock items. MRP and rates are saved for each size.'}</p>`;tot()};
- const tot=()=>{if(!bill)return;let g=0,amt=0;const ct={};
-  for(const c of st.colours){let r=0;for(const z of st.sizes){const q=+($(`[data-q="${CSS.escape(c+'|'+z)}"]`,box)?.value)||0;r+=q;ct[z]=(ct[z]||0)+q;amt+=q*(+($(`[data-k="rate"][data-z="${CSS.escape(z)}"]`,box)?.value)||0)}const e=$(`[data-rt="${CSS.escape(c)}"]`,box);if(e)e.textContent=r?inr(r,0):'';g+=r}
+   return `<td><input class="cell num grid-in" data-q="${esc(k)}" inputmode="numeric" value="${esc(st.qty[k]??'')}" aria-label="${esc(c+' size '+z+' quantity')}"><span class="mx-cell-stk">${it?'stk '+inr(stk[it.id]?.qty||0,0):'new'}</span></td>`}).join('')}<td class="c" data-rt="${esc(c)}"></td></tr>`).join('')}</tbody>
+  <tfoot><tr><th>Total</th>${st.sizes.map(z=>`<td class="c" data-ct="${esc(z)}"></td>`).join('')}<td class="c" data-gt></td></tr></tfoot></table>
+  <p class="hint">${bill?'Type the pieces for each colour and size. Enter moves to the next box. MRP changes are saved to the style.':'Type the opening stock (pieces) for each colour and size, or leave boxes blank. Every colour and size becomes a stock item, and MRP and rates are saved for each size.'}</p>`;tot()};
+ const tot=()=>{const rk=bill?'rate':'prate';let g=0,amt=0;const ct={};
+  for(const c of st.colours){let r=0;for(const z of st.sizes){const q=+($(`[data-q="${CSS.escape(c+'|'+z)}"]`,box)?.value)||0;r+=q;ct[z]=(ct[z]||0)+q;amt+=q*(+($(`[data-k="${rk}"][data-z="${CSS.escape(z)}"]`,box)?.value)||0)}const e=$(`[data-rt="${CSS.escape(c)}"]`,box);if(e)e.textContent=r?inr(r,0):'';g+=r}
   for(const z of st.sizes){const e=$(`[data-ct="${CSS.escape(z)}"]`,box);if(e)e.textContent=ct[z]?inr(ct[z],0):''}
-  const ge=$('[data-gt]',box);if(ge)ge.textContent=g?inr(g,0):'';$('#swMsg').textContent=g?`${inr(g,0)} pieces · ₹${inr(amt)} before tax`:''};
+  const ge=$('[data-gt]',box);if(ge)ge.textContent=g?inr(g,0):'';$('#swMsg').style.color='';$('#swMsg').textContent=g?(bill?`${inr(g,0)} pieces · ₹${inr(amt)} before tax`:`${inr(g,0)} pieces opening stock · value ₹${inr(amt)} at purchase rate`):''};
  const msg=t=>{$('#swMsg').textContent=t;$('#swMsg').style.color='var(--bad)'};
  box.addEventListener('input',e=>{if(e.target.dataset.q!==undefined||e.target.dataset.k)tot()});
  box.addEventListener('click',e=>{const tz=e.target.closest('[data-tz]'),tc=e.target.closest('[data-tc]'),fl=e.target.closest('[data-fill]');
@@ -797,19 +797,20 @@ function styleWindow(o,onDone){
   style=code;
   if(!st.sizes.length||!st.colours.length){msg('Pick at least one size and one colour.');return}
   const num=x=>x===''||x==null?'':+x;
-  const want=[];for(const c of st.colours)for(const z of st.sizes){const k=c+'|'+z;if(bill?(+st.qty[k]>0):(hasSku(c,z)||st.on[k]!==false))want.push([c,z,k])}
-  if(!want.length){msg(bill?'Type the pieces in at least one box.':'Tick at least one colour and size.');return}
+  const want=[];for(const c of st.colours)for(const z of st.sizes){const k=c+'|'+z;if(bill?(+st.qty[k]>0):true)want.push([c,z,k])}
+  if(!want.length){msg('Type the pieces in at least one box.');return}
   if(bill){const noRate=[...new Set(want.filter(([,z])=>!(+st.rate[z]>0)).map(([,z])=>z))];if(noRate.length){msg('Enter the rate for size '+noRate.join(', ')+'.');return}}
   $('#swOk').disabled=true;
   const det={category:d.category||'',gender:d.gender||'Boys',fabric:d.fabric||'',hsn:d.hsn||'',gst:d.gst||'auto',...Object.fromEntries(customParams().map(c=>[c.key,d[c.key]||'']))};
   for(const it of styleFamily(code)){const z=it.size;if(!st.sizes.includes(z)){if(JSON.stringify({...it,...det})!==JSON.stringify(it))await put('items',{...it,...det});continue}
    const u={...it,...det};if(st.mrp[z]!=='')u.mrp=num(st.mrp[z]);
-   if(!bill){u.saleRate=num(st.rate[z]);u.purRate=num(st.prate[z])}else{const rk=sale?'saleRate':'purRate';if((it[rk]===''||it[rk]==null)&&st.rate[z]!=='')u[rk]=num(st.rate[z])}
+   if(!bill){u.saleRate=num(st.rate[z]);u.purRate=num(st.prate[z]);const oq=num(st.qty[it.colour+'|'+z]);u.opQty=oq;if(oq&&(u.opRate===''||u.opRate==null))u.opRate=num(st.prate[z]);if(oq&&!u.opGodown)u.opGodown=godowns()[0]}else{const rk=sale?'saleRate':'purRate';if((it[rk]===''||it[rk]==null)&&st.rate[z]!=='')u[rk]=num(st.rate[z])}
    if(JSON.stringify(u)!==JSON.stringify(it))await put('items',u)}
   const made=[];
   for(const [c,z] of want){if(skuOf(c,z))continue;let name=`${code} - ${c} - ${z}`;if(itemByName(name))name+=' #'+Math.random().toString(36).slice(2,5);
    const it={id:uid('I'),name,style:code,colour:c,size:z,ageGroup:ageFromSize(z),unit:tpl.unit||'PCS',season:tpl.season||'All season',code:'',reorder:tpl.reorder??'',...det,
     mrp:num(st.mrp[z]),saleRate:bill?(sale?num(st.rate[z]):''):num(st.rate[z]),purRate:bill?(sale?'':num(st.rate[z])):num(st.prate[z])};
+   if(!bill){const oq=num(st.qty[c+'|'+z]);if(oq){it.opQty=oq;it.opRate=num(st.prate[z]);it.opGodown=godowns()[0];it.opBatch=''}}
    await put('items',it);made.push(it)}
   await rememberValues([...made,{...det,size:st.sizes[0],colour:st.colours[0]}]);refreshLists();
   if(!bill){root.innerHTML='';toast(made.length?`Style ${code} saved · ${made.length} new size/colour items`:`Style ${code} saved`);onDone&&onDone(code);return}
