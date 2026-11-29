@@ -651,7 +651,7 @@ function invForm(type,v){
  const isSale=type==='sales'||type==='creditnote';
  const mains=ledgersIn(isSale?'sales':'pur');const mainSel=v?.ledger||(isSale?'L-sales':'L-pur');
  const lines=v?.lines?.length?v.lines:[{}];
- return `${head((v?'Alter ':'')+t.name+(type==='sales'?' · Tax invoice':''),t.hint||'',v?`<button class="btn danger" type="button" id="delV">Delete</button>`:'')}
+ return `${head((v?'Alter ':'')+t.name+(type==='sales'?' · Tax invoice':''),t.hint||'',v?`<button class="btn" type="button" data-go="invoice" data-p='${esc(JSON.stringify({id:v.id}))}'>View / print bill</button><button class="btn danger" type="button" id="delV">Delete</button>`:'')}
 <form id="vf" data-save data-enter class="card">
 <div class="form">
  <div class="f"><label for="v_no">${type==='sales'?'Invoice no.':'Voucher no.'}</label><input id="v_no" name="no" value="${esc(nn.no)}" required></div>
@@ -724,7 +724,7 @@ function invAfter(type,v){
   if(isSale&&type==='sales'){const st=stockAt('9999-12-31');const short=out.lines.filter(l=>(st[l.item]?.qty||0)+(v?.lines?.filter(x=>x.item===l.item).reduce((a,x)=>a+x.qty,0)||0)<l.qty);if(short.length)toast('Note: '+short.length+' item(s) go below zero stock.')}
   computeInv(out,{company:S.company,items:S.items});
   await put('vouchers',out);formDirty=false;toast(`${VT[type].name} ${out.no} saved`);
-  if(type==='sales'||type==='creditnote')go('invoice',{id:out.id},false);else{hist.length&&cur.view==='vch';go('vch',{type},false)}};
+  go('invoice',{id:out.id},false)};
 }
 
 function accForm(type,v){
@@ -783,7 +783,7 @@ function accAfter(type,v){
 
 /* ---------- invoice ---------- */
 VIEWS.invoice={render:p=>{const v=S.vouchers[p.id];if(!v)return head('Invoice not found','');
- return `${head(`${VT[v.type].name} ${v.no}`,`${esc(lname(v.party))} · ${fmtD(v.date)} · ₹${inr(v.tot.total)}`,`${canPrint()?'<button class="btn" type="button" onclick="window.print()">Print</button>':''}<button class="btn pri" type="button" id="pdfBtn">Download PDF</button><button class="btn" type="button" id="htmlBtn">Download HTML</button><button class="btn" type="button" data-go="vch" data-p='${esc(JSON.stringify({type:v.type,id:v.id}))}'>Alter</button>`)}
+ return `${head(`${VT[v.type].name} ${v.no}`,`${esc(lname(v.party))} · ${fmtD(v.date)} · ₹${inr(v.tot.total)}`,`${canPrint()?'<button class="btn" type="button" onclick="window.print()">Print</button>':''}<button class="btn pri" type="button" id="pdfBtn">${canPrint()?'Download PDF':'Download / print PDF'}</button><button class="btn" type="button" id="htmlBtn">Download HTML</button><button class="btn" type="button" data-go="vch" data-p='${esc(JSON.stringify({type:v.type,id:v.id}))}'>Alter</button>`)}
  <div class="paper-wrap"><div class="paper" id="paper">${invoiceHTML(v)}</div></div>`},
  after:(el,p)=>{const v=S.vouchers[p.id];if(!v)return;const fn=(v.no||'invoice').replace(/[^\w-]+/g,'_');
   $('#htmlBtn').onclick=()=>saveFile(fn+'.html',`<!doctype html><meta charset="utf-8"><title>${esc(v.no)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:4px 5px;vertical-align:top}th{background:#eee}.n{text-align:right;white-space:nowrap}.nb td{border:0;padding:2px 0}h2{text-align:center;letter-spacing:.08em}.co{font-size:20px;font-weight:700}@media print{body{margin:0}}</style>`+invoiceHTML(v));
@@ -791,7 +791,7 @@ VIEWS.invoice={render:p=>{const v=S.vouchers[p.id];if(!v)return head('Invoice no
    try{if(!window.html2canvas||!window.jspdf)throw new Error('PDF tools did not load');const canvas=await html2canvas($('#paper'),{scale:2,backgroundColor:'#ffffff'});
     const pdf=new jspdf.jsPDF({unit:'pt',format:'a4'});const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();const ih=canvas.height*pw/canvas.width;
     let y=0;const img=canvas.toDataURL('image/jpeg',.92);while(y<ih){if(y>0)pdf.addPage();pdf.addImage(img,'JPEG',0,-y,pw,ih);y+=ph}
-    await saveFile(fn+'.pdf',pdf.output('blob'))}catch(e){toast('Could not build the PDF: '+e.message)}b.disabled=false;b.textContent='Download PDF'}}};
+    await saveFile(fn+'.pdf',pdf.output('blob'))}catch(e){toast('Could not build the PDF: '+e.message)}b.disabled=false;b.textContent=canPrint()?'Download PDF':'Download / print PDF'}}};
 function invoiceHTML(v){
  const co=S.company,p=L(v.party)||{};const inter=v.tot.inter;
  const title={sales:'TAX INVOICE',creditnote:'CREDIT NOTE',debitnote:'DEBIT NOTE',purchase:'PURCHASE VOUCHER'}[v.type];
