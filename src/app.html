@@ -370,17 +370,73 @@ let cacheT=0;function saveCache(){clearTimeout(cacheT);cacheT=setTimeout(()=>{ID
 async function initCloud(){
  const cfg=window.DJ_CLOUD;CLOUD.company=cfg.company||'main';S.mode='cloud';
  if(!window.supabase||!cfg.url||/YOUR_/.test(cfg.url+cfg.key)){S.mode='local';loadLocal();S.ready=true;changed();setStoreLabel();render();toast('Cloud sync is not configured. Working on this device only.');return}
+ // A password-reset email link opens the web version with type=recovery in the address; remember it before the client reads and clears it.
+ const recovering=/type=recovery/.test(location.hash+location.search);
  CLOUD.sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true}});setStoreLabel();
+ CLOUD.sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'&&!CLOUD.codeReset)setTimeout(()=>showNewPassword(),0)});
  let session=null;try{session=(await CLOUD.sb.auth.getSession()).data.session}catch(e){}
+ if(session&&recovering)return showNewPassword();
  const cached=await IDB.get('state').catch(()=>null);
  if(!session){if(cached&&cached.user&&!navigator.onLine){CLOUD.user={id:cached.user,email:''};return startCloud(CLOUD.user)}return showLogin()}
  return startCloud(session.user)}
 function showLogin(msg){S.ready=false;$('#gw').innerHTML='';setStoreLabel();
  $('#main').innerHTML=`<div style="max-width:420px;margin:40px auto">${head('Sign in','Use the email and password your administrator created for you.')}
  <form class="card" id="loginF"><div class="form" style="grid-template-columns:minmax(0,1fr)"><div class="f"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="username" required></div><div class="f"><label for="lgP">Password</label><input id="lgP" type="password" autocomplete="current-password" required></div></div>
- <div class="bar"><button class="btn pri" type="submit">Sign in</button><span class="hint neg" id="lgErr">${esc(msg||'')}</span></div></form></div>`;
+ <div class="bar"><button class="btn pri" type="submit">Sign in</button><button class="btn link" type="button" id="lgForgot">Forgot password?</button><span class="hint neg" id="lgErr">${esc(msg||'')}</span></div></form></div>`;
+ $('#lgForgot').onclick=()=>showForgot($('#lgE').value.trim());
  $('#loginF').onsubmit=async e=>{e.preventDefault();$('#lgErr').textContent='';const {data,error}=await CLOUD.sb.auth.signInWithPassword({email:$('#lgE').value.trim(),password:$('#lgP').value});
   if(error){$('#lgErr').textContent=error.message==='Invalid login credentials'?'Email or password is wrong.':error.message;return}startCloud(data.user)}}
+/* Forgot password: Supabase emails a reset code (and a link). The code works in every app (Windows, Android, web);
+   the link works in the web version. Both end on "Set a new password". */
+function authMsg(e){const m=e?.message||String(e||'');
+ if(/rate limit|security purposes|too many/i.test(m))return 'Too many requests. Wait a minute and try again.';
+ if(/expired|invalid/i.test(m)&&/token|otp|code/i.test(m))return 'That code is wrong or has expired. Check the latest email or send a new code.';
+ if(/should be different/i.test(m))return 'Choose a password different from your old one.';
+ if(/fetch|network/i.test(m))return 'No internet connection. Connect and try again.';
+ return m}
+function resetRedirect(){return /^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname)?location.origin+location.pathname:undefined}
+function showForgot(email){S.ready=false;$('#gw').innerHTML='';
+ $('#main').innerHTML=`<div style="max-width:420px;margin:40px auto">${head('Forgot password','Enter your login email. We will email you a code to set a new password.')}
+ <form class="card" id="fpF"><div class="form" style="grid-template-columns:minmax(0,1fr)"><div class="f"><label for="fpE">Email</label><input id="fpE" type="email" autocomplete="username" required value="${esc(email||'')}"></div></div>
+ <div class="bar"><button class="btn pri" type="submit" id="fpGo">Send code</button><button class="btn link" type="button" id="fpBack">Back to sign in</button><span class="hint neg" id="fpErr"></span></div></form></div>`;
+ $('#fpBack').onclick=()=>showLogin();$('#fpE').focus();
+ $('#fpF').onsubmit=async e=>{e.preventDefault();const em=$('#fpE').value.trim();$('#fpErr').textContent='';$('#fpGo').disabled=true;
+  const {error}=await CLOUD.sb.auth.resetPasswordForEmail(em,{redirectTo:resetRedirect()}).catch(err=>({error:err}));$('#fpGo').disabled=false;
+  if(error){$('#fpErr').textContent=authMsg(error);return}showResetCode(em)}}
+function showResetCode(email){
+ $('#main').innerHTML=`<div style="max-width:420px;margin:40px auto">${head('Enter the code','If '+esc(email)+' has a login, an email with a code is on its way. It can take a minute; check spam too.')}
+ <form class="card" id="rcF"><div class="form" style="grid-template-columns:minmax(0,1fr)">
+ <div class="f"><label for="rcC">Code from the email</label><input id="rcC" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></div>
+ <div class="f"><label for="rcP">New password</label><input id="rcP" type="password" autocomplete="new-password" minlength="6" required></div>
+ <div class="f"><label for="rcP2">Type the new password again</label><input id="rcP2" type="password" autocomplete="new-password" minlength="6" required></div></div>
+ <div class="bar"><button class="btn pri" type="submit" id="rcGo">Set password and sign in</button><button class="btn link" type="button" id="rcAgain">Send a new code</button><button class="btn link" type="button" id="rcBack">Back to sign in</button><span class="hint neg" id="rcErr"></span></div>
+ <p class="hint muted" style="margin:8px 0 0">Using the web version? You can also click the link in the email instead of typing the code.</p></form></div>`;
+ $('#rcC').focus();$('#rcBack').onclick=()=>showLogin();
+ let wait=0,tm=0,verified=false;const tick=()=>{const b=$('#rcAgain');if(!b){clearInterval(tm);return}b.disabled=wait>0;b.textContent=wait>0?`Send a new code (${wait}s)`:'Send a new code';if(wait>0)wait--;else clearInterval(tm)};
+ const cool=()=>{wait=60;clearInterval(tm);tick();tm=setInterval(tick,1000)};cool();
+ $('#rcAgain').onclick=async()=>{$('#rcErr').textContent='';const {error}=await CLOUD.sb.auth.resetPasswordForEmail(email,{redirectTo:resetRedirect()}).catch(err=>({error:err}));
+  if(error){$('#rcErr').textContent=authMsg(error);return}toast('New code sent. Use the code from the latest email.');cool()};
+ $('#rcF').onsubmit=async e=>{e.preventDefault();$('#rcErr').textContent='';const code=$('#rcC').value.replace(/\s/g,''),pw=$('#rcP').value;
+  if(pw!==$('#rcP2').value){$('#rcErr').textContent='The two passwords do not match.';return}
+  $('#rcGo').disabled=true;CLOUD.codeReset=true;
+  try{if(!verified){const v=await CLOUD.sb.auth.verifyOtp({email,token:code,type:'recovery'});if(v.error)throw v.error;verified=true;$('#rcC').disabled=true}
+   const u=await CLOUD.sb.auth.updateUser({password:pw});if(u.error)throw u.error;
+   clearInterval(tm);CLOUD.codeReset=false;toast('Password changed. You are signed in.');startCloud(u.data.user)}
+  catch(err){$('#rcGo').disabled=false;$('#rcErr').textContent=authMsg(err)}}}
+let newPwShown=false;
+function showNewPassword(){if(newPwShown)return;newPwShown=true;S.ready=false;$('#gw').innerHTML='';
+ try{history.replaceState(null,'',location.pathname)}catch(e){}
+ $('#main').innerHTML=`<div style="max-width:420px;margin:40px auto">${head('Set a new password','Choose a new password for your login.')}
+ <form class="card" id="npF"><div class="form" style="grid-template-columns:minmax(0,1fr)">
+ <div class="f"><label for="npP">New password</label><input id="npP" type="password" autocomplete="new-password" minlength="6" required></div>
+ <div class="f"><label for="npP2">Type the new password again</label><input id="npP2" type="password" autocomplete="new-password" minlength="6" required></div></div>
+ <div class="bar"><button class="btn pri" type="submit" id="npGo">Save password</button><span class="hint neg" id="npErr"></span></div></form></div>`;
+ $('#npP').focus();
+ $('#npF').onsubmit=async e=>{e.preventDefault();$('#npErr').textContent='';const pw=$('#npP').value;
+  if(pw!==$('#npP2').value){$('#npErr').textContent='The two passwords do not match.';return}
+  $('#npGo').disabled=true;const {data,error}=await CLOUD.sb.auth.updateUser({password:pw}).catch(err=>({error:err}));
+  if(error){$('#npGo').disabled=false;$('#npErr').textContent=authMsg(error);return}
+  newPwShown=false;toast('Password changed.');startCloud(data.user)}}
 async function startCloud(user){
  CLOUD.user=user;CLOUD.outbox=(await IDB.get('outbox').catch(()=>null))||[];
  const cached=await IDB.get('state').catch(()=>null);
