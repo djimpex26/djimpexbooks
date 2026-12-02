@@ -673,7 +673,7 @@ function vchTable(list){if(!list.length)return'<div class="card empty">No vouche
 
 /* ---------- voucher types ---------- */
 VIEWS['vch-types']={render:()=>`${head('Vouchers','Pick the kind of entry. The function keys work from any screen.')}
-<div class="vt">${Object.entries(VT).map(([k,t])=>`<button type="button" data-go="vch" data-p='{"type":"${k}"}'><kbd>${t.key}</kbd><b>${t.name}</b><span class="muted">${t.hint||({sales:'GST tax invoice to a customer',purchase:'Supplier bill with input GST',receipt:'Money received from a party',payment:'Money paid to a party or for an expense',journal:'Adjustments, depreciation, provisions'}[k]||'')}</span></button>`).join('')}</div>`};
+<div class="vt">${Object.entries(VT).filter(([,t])=>!t.prod).map(([k,t])=>`<button type="button" data-go="vch" data-p='{"type":"${k}"}'><kbd>${t.key}</kbd><b>${t.name}</b><span class="muted">${t.hint||({sales:'GST tax invoice to a customer',purchase:'Supplier bill with input GST',receipt:'Money received from a party',payment:'Money paid to a party or for an expense',journal:'Adjustments, depreciation, provisions'}[k]||'')}</span></button>`).join('')}</div>`};
 
 /* ---------- voucher form ---------- */
 VIEWS.vch={form:true,render:p=>{
