@@ -1055,10 +1055,13 @@ async function storeScan(vid,blobs){if(!CLOUD.sb||!blobs.length)return[];const p
  return paths}
 async function openScanFile(path){try{const {data,error}=await CLOUD.sb.storage.from('bills').createSignedUrl(path,600);if(error)throw error;window.open(data.signedUrl,'_blank')}catch(e){toast('Could not open the scan: '+(e.message||e))}}
 const normName=s=>String(s||'').toLowerCase().replace(/^\s*m\/?s\.?\s+/,'').replace(/\b(pvt|private|ltd|limited|llp|co|company|and|the)\b/g,'').replace(/[^a-z0-9]+/g,'');
-function findParty(name,gstin){gstin=String(gstin||'').toUpperCase().trim();const all=Object.values(S.ledgers);
+const isPan=x=>/^[A-Z]{5}\d{4}[A-Z]$/.test(String(x||'').toUpperCase());
+const panOf=(pan,gstin)=>{pan=String(pan||'').toUpperCase().replace(/\s/g,'');if(isPan(pan))return pan;const g=String(gstin||'').toUpperCase();return isGstin(g)?g.slice(2,12):''};
+function findParty(name,gstin,pan){gstin=String(gstin||'').toUpperCase().trim();const all=Object.values(S.ledgers);
  if(gstin){const g=all.find(l=>(l.gstin||'').toUpperCase()===gstin);if(g)return g}
+ const pn=panOf(pan,gstin);if(pn){const parties=all.filter(l=>(inGroup(l.group,'sd')||inGroup(l.group,'sc'))&&panOf(l.pan,l.gstin)===pn);const n=normName(name);const g=parties.find(l=>!l.gstin||!gstin)||parties.find(l=>normName(l.name)===n);if(g)return g}
  const n=normName(name);return n?all.find(l=>(inGroup(l.group,'sd')||inGroup(l.group,'sc'))&&normName(l.name)===n)||null:null}
-const isGstin=g=>/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(g||'').toUpperCase());
+function isGstin(g){return /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(g||'').toUpperCase())}
 /* AI reading -> editable draft */
 function draftFromBill(b,extra={}){const co=S.company||{};const mine=g=>!!(g&&co.gstin&&String(g).toUpperCase().trim()===co.gstin.toUpperCase());
  const weSell=mine(b.seller?.gstin)||(!mine(b.buyer?.gstin)&&(b.doc_type==='sales'||(b.doc_type!=='purchase'&&normName(b.seller?.name)===normName(co.name))));
@@ -1070,12 +1073,12 @@ function draftFromBill(b,extra={}){const co=S.company||{};const mine=g=>!!(g&&co
  const lines=(b.lines||[]).map(l=>{const qty=+l.qty||1;let rate=+l.rate||0,disc=+l.discount_pct||0;const taxable=+l.taxable||r2(qty*rate*(1-disc/100));
    if(Math.abs(r2(qty*rate*(1-disc/100))-taxable)>0.5){rate=r2(taxable/qty);disc=0}
    const it=itemByName(l.description);return{item:it?.id||'',name:String(l.description||'').trim()||'Goods',hsn:String(l.hsn||'').replace(/\D/g,''),unit:(l.unit||'PCS').toUpperCase(),qty,rate,disc,gstSel:+l.gst_rate||0}}).filter(l=>l.qty&&(l.rate||l.name));
- const found=findParty(pt.name,gstin);
+ const pan=panOf(pt.pan,gstin);const found=findParty(pt.name,gstin,pan);
  return{type,billNo:String(b.invoice_no||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(b.invoice_date||'')?b.invoice_date:todayISO(),
-  party:found?found.name:String(pt.name||'').trim(),partyId:found?.id||'',gstin:found?.gstin||gstin,pstate:found?.state||pstate,address:pt.address||'',phone:pt.phone||'',
+  party:found?found.name:String(pt.name||'').trim(),partyId:found?.id||'',gstin:found?.gstin||gstin,pan:panOf(found?.pan,found?.gstin)||pan,pstate:found?.state||pstate,address:pt.address||'',phone:pt.phone||'',
   pos,ledger:'',lines,billTotal:+b.totals?.total||0,confidence:b.confidence||'',notes:b.notes||'',isBill:b.is_bill!==false,narr:'',...extra}}
 function draftFromVoucher(v){const p=L(v.party)||{};const sale=v.type==='sales'||v.type==='creditnote';
- return{id:v.id,type:v.type,billNo:sale?v.no:(v.supInv||''),date:sale?v.date:(v.supDate||v.date),vdate:v.date,party:p.name||'',partyId:v.party,gstin:p.gstin||'',pstate:p.state||'',address:p.address||'',phone:p.phone||'',pos:v.pos,ledger:v.ledger||'',
+ return{id:v.id,type:v.type,billNo:sale?v.no:(v.supInv||''),date:sale?v.date:(v.supDate||v.date),vdate:v.date,party:p.name||'',partyId:v.party,gstin:p.gstin||'',pan:panOf(p.pan,p.gstin),pstate:p.state||'',address:p.address||'',phone:p.phone||'',pos:v.pos,ledger:v.ledger||'',
   lines:(v.lines||[]).map(l=>({item:l.item||'',name:l.name||S.items[l.item]?.name||'',hsn:l.hsn||'',unit:l.unit||'PCS',qty:l.qty,rate:l.rate,disc:l.disc||0,gstSel:l.gstSel==='auto'||l.gstSel===undefined?l.gst:l.gstSel})),
   billTotal:v.scan?.billTotal||0,confidence:v.scan?.confidence||'',notes:v.scan?.notes||'',narr:v.narr||'',files:v.scan?.files||[],gmail:v.scan?.gmail||null,source:v.scan?.source||'',isBill:true}}
 function draftVoucher(d){const sale=d.type==='sales'||d.type==='creditnote';
@@ -1085,16 +1088,17 @@ function lineCalc(d,l){if(!(l.item||l.name)||!+l.qty)return null;const v=draftVo
 function scanCheck(d){const v=draftVoucher(d);const diff=d.billTotal?r2(v.tot.total-d.billTotal):0;const errs=[];
  if(!d.party.trim())errs.push('Party name is missing.');if(!d.billNo.trim())errs.push('Bill number is missing.');if(!v.lines.length)errs.push('No lines with a quantity.');
  if(d.gstin&&!isGstin(d.gstin))errs.push('GSTIN '+d.gstin+' does not look valid.');
+ if(d.pan&&!isPan(d.pan))errs.push('PAN '+d.pan+' does not look valid (like ABCDE1234F).');
  const dup=scanDuplicate(d);if(dup)errs.push(`Already in the books as ${VT[dup.type].name} ${dup.no} (${fmtD(dup.date)}).`);
  if(Math.abs(diff)>1)errs.push(`Total works out to ₹${inr(v.tot.total)}, the bill says ₹${inr(d.billTotal)}.`);
  return{v,diff,errs,ok:!errs.length}}
-function scanDuplicate(d){const sale=d.type==='sales'||d.type==='creditnote';const no=d.billNo.trim().toLowerCase();if(!no)return null;const pid=d.partyId||findParty(d.party,d.gstin)?.id;
+function scanDuplicate(d){const sale=d.type==='sales'||d.type==='creditnote';const no=d.billNo.trim().toLowerCase();if(!no)return null;const pid=d.partyId||findParty(d.party,d.gstin,d.pan)?.id;
  return Object.values(S.vouchers).find(x=>x.id!==d.id&&x.type===d.type&&(sale?String(x.no).toLowerCase()===no:(String(x.supInv||'').toLowerCase()===no&&x.party===pid)))||null}
 async function saveDraft(d,blobs){const chk=scanCheck(d);const hard=chk.errs.filter(e=>!/^Total works out/.test(e));if(hard.length)throw new Error(hard.join(' '));
  const sale=d.type==='sales'||d.type==='creditnote';
  let party=d.partyId&&L(d.partyId)||findParty(d.party,d.gstin);
- if(!party){const ex=ledgerByName(d.party);if(ex)party=ex;else{party={id:uid('L'),name:d.party.trim(),group:sale?'sd':'sc',op:0,opType:'Dr',regType:d.gstin?'Regular':'Unregistered',gstin:d.gstin||'',state:d.pstate||'',address:d.address||'',phone:d.phone||''};await put('ledgers',party)}}
- else if((d.gstin&&!party.gstin)||(d.pstate&&!party.state)){party={...party,gstin:party.gstin||d.gstin,state:party.state||d.pstate,address:party.address||d.address};await put('ledgers',party)}
+ if(!party){const ex=ledgerByName(d.party);if(ex)party=ex;else{party={id:uid('L'),name:d.party.trim(),group:sale?'sd':'sc',op:0,opType:'Dr',regType:d.gstin?'Regular':'Unregistered',gstin:d.gstin||'',pan:d.pan||'',state:d.pstate||'',address:d.address||'',phone:d.phone||''};await put('ledgers',party)}}
+ else if((d.gstin&&!party.gstin)||(d.pan&&!party.pan)||(d.pstate&&!party.state)){party={...party,gstin:party.gstin||d.gstin,pan:party.pan||d.pan||'',state:party.state||d.pstate,address:party.address||d.address};await put('ledgers',party)}
  d.partyId=party.id;const old=d.id?S.vouchers[d.id]:null;const vid=d.id||uid('V');
  let files=d.files||[];if(blobs?.length){try{files=[...files,...await storeScan(vid,blobs)]}catch(e){toast('The bill was saved, but its scan could not be stored: '+e.message)}}
  const vdate=sale?d.date:(old?.date||d.vdate||d.date);
@@ -1109,7 +1113,7 @@ async function saveDraft(d,blobs){const chk=scanCheck(d);const hard=chk.errs.fil
 function scanPagesHTML(){if(!SCAN.pages.length)return '<div class="empty muted" style="padding:18px 0">No pages yet. Scan with the camera or add photos and PDFs of bills.</div>';
  return `<div class="scan-pages">${SCAN.pages.map((p,i)=>`<div class="scan-pg" data-pg="${p.id}">${p.kind==='pdf'?`<div class="scan-pdf">PDF<br><small>${esc(p.name)}</small></div>`:`<img alt="Page ${i+1}" src="${p.src||''}">`}
   <div class="bar" style="margin:4px 0 0;gap:4px">${p.kind==='img'?'<button class="btn sm" type="button" data-rot="-90" title="Rotate left">⟲</button><button class="btn sm" type="button" data-rot="90" title="Rotate right">⟳</button>':''}<button class="btn sm danger" type="button" data-rmpg title="Remove page">✕</button><span class="muted" style="font-size:11px">${i+1}</span></div></div>`).join('')}</div>`}
-function scanReviewHTML(d){const sale=d.type==='sales'||d.type==='creditnote';const mains=ledgersIn(sale?'sales':'pur');const chk=scanCheck(d);const T=chk.v.tot;
+function scanReviewHTML(d){const sale=d.type==='sales'||d.type==='creditnote';const mains=sale?ledgersIn('sales'):ledgersIn('pur','de','ie','fa').filter(l=>!l.tax&&l.id!=='L-round');const chk=scanCheck(d);const T=chk.v.tot;
  const known=d.partyId&&L(d.partyId);
  return `<form id="scf" class="card" data-save style="margin-top:12px">
  ${d.confidence&&d.confidence!=='high'?`<div class="banner" style="margin-bottom:10px"><b>Check this bill carefully.</b> The AI was ${esc(d.confidence)} confidence.${d.notes?' '+esc(d.notes):''}</div>`:d.notes?`<p class="hint" style="margin-top:0">AI note: ${esc(d.notes)}</p>`:''}
@@ -1122,6 +1126,7 @@ function scanReviewHTML(d){const sale=d.type==='sales'||d.type==='creditnote';co
   <div class="f w2"><label for="sc_party">${sale?'Customer':'Supplier'} (party ledger)</label><input id="sc_party" name="party" list="dl-parties" value="${esc(d.party)}" required autocomplete="off">
    <span class="hint">${known?`Posts to existing ledger <b>${esc(known.name)}</b>${known.gstin?' · '+esc(known.gstin):''}`:`A new ledger will be created under ${sale?'Sundry Debtors':'Sundry Creditors'}`}</span></div>
   <div class="f"><label for="sc_gstin">Party GSTIN</label><input id="sc_gstin" name="gstin" maxlength="15" value="${esc(d.gstin)}"></div>
+  <div class="f"><label for="sc_pan">Party PAN <span class="muted" style="font-weight:400">if no GSTIN</span></label><input id="sc_pan" name="pan" maxlength="10" value="${esc(d.pan||'')}"></div>
   <div class="f"><label for="sc_pos">Place of supply ${T.inter?'(IGST)':'(CGST + SGST)'}</label><select id="sc_pos" name="pos">${stateOpts(d.pos)}</select></div>
  </div>
  <div class="sec-t">Bill lines</div>
@@ -1145,8 +1150,8 @@ function scanReviewHTML(d){const sale=d.type==='sales'||d.type==='creditnote';co
   <span class="hint" id="scErr" style="color:var(--bad)">${chk.errs.map(esc).join(' ')}</span></div></form>`}
 function readReview(d){const f=$('#scf');if(!f)return d;const fd=Object.fromEntries(new FormData(f));
  const lines=$$('#sclines tr').map(tr=>{const g=n=>$(`[name=${n}]`,tr).value.trim();const it=itemByName(g('item'));return{item:it?.id||'',name:g('name')||(it?.name||''),hsn:g('hsn')||(it?.hsn||''),unit:(g('unit')||'PCS').toUpperCase(),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:+g('gstSel')||0}});
- const party=fd.party.trim();const found=ledgerByName(party);const gstin=(fd.gstin||'').toUpperCase().trim();
- return{...d,type:fd.type,billNo:fd.billNo,date:fd.date,ledger:fd.ledger,party,partyId:found?.id||'',gstin,pstate:found?.state||(isGstin(gstin)?gstin.slice(0,2):d.pstate),pos:fd.pos,narr:fd.narr,lines}}
+ const party=fd.party.trim();const gstin=(fd.gstin||'').toUpperCase().trim();const pan=panOf(fd.pan,gstin)||String(fd.pan||'').toUpperCase().trim();const found=ledgerByName(party)||findParty('',gstin,isPan(pan)?pan:'');
+ return{...d,pan,type:fd.type,billNo:fd.billNo,date:fd.date,ledger:fd.ledger,party,partyId:found?.id||'',gstin,pstate:found?.state||(isGstin(gstin)?gstin.slice(0,2):d.pstate),pos:fd.pos,narr:fd.narr,lines}}
 VIEWS.scan={form:true,render:p=>{const edit=p.id&&S.vouchers[p.id];
  if(edit){if(!SCAN.edit||SCAN.edit.id!==p.id)SCAN.edit=draftFromVoucher(edit);
   return `${head('Alter scanned bill',`${VT[edit.type].name} ${esc(edit.no)} · ${esc(lname(edit.party))}`,`<button class="btn" type="button" data-go="invoice" data-p='${esc(JSON.stringify({id:edit.id}))}'>View voucher</button><button class="btn danger" type="button" id="scDel">Delete</button>`)}<div id="scRev">${scanReviewHTML(SCAN.edit)}</div>`}
@@ -1222,7 +1227,7 @@ VIEWS.pbills={render:p=>{const kind=p.kind||'all';const pid=p.id||'';const types
   const body=by[id].map(v=>{const s=v.type==='creditnote'||v.type==='debitnote'?-1:1;return (v.lines||[]).map((ln,i)=>{add(pt,ln,s);add(G0,ln,s);const rk=(VT[v.type].dir>0?'In':'Out')+'|'+ln.gst;const rr=rateSum[rk]||(rateSum[rk]={dir:VT[v.type].dir>0?'Purchases':'Sales',rate:ln.gst,taxable:0,cgst:0,sgst:0,igst:0,amt:0});add(rr,ln,s);
    const tag=i===0?`${fmtD(v.date)}</td><td>${esc(VT[v.type].name)}${v.scan?' <span class="pill" title="Scanned with AI">scan</span>':''}</td><td>${esc(v.supInv||v.no)}${v.supInv?`<br><span class="muted">${esc(v.no)}</span>`:''}`:`</td><td></td><td>`;
    return `<tr class="click" data-go="invoice" data-p='${esc(JSON.stringify({id:v.id}))}'><td>${tag}</td><td>${esc(ln.name||S.items[ln.item]?.name||'')}</td><td>${esc(ln.hsn||'')}</td><td class="n">${inr(s*ln.qty,ln.qty%1?2:0)} ${esc(ln.unit||'')}</td><td class="n">${inr(ln.rate)}</td><td class="n">${ln.gst}%</td>${cells({taxable:s*ln.taxable,cgst:s*ln.cgst,sgst:s*ln.sgst,igst:s*ln.igst,amt:s*(ln.taxable+ln.cgst+ln.sgst+ln.igst)})}</tr>`}).join('')}).join('');
-  return `<tr class="grp click" data-go="lstmt" data-p='${esc(JSON.stringify({id}))}'><td colspan="9">${esc(lname(id))} <span class="muted" style="font-weight:400">${esc(l.gstin||'Unregistered')}${l.state?' · '+esc(STATE_NAME[l.state]||''):''} · ${by[id].length} bills</span></td><td></td><td></td><td></td><td></td></tr>${body}
+  return `<tr class="grp click" data-go="lstmt" data-p='${esc(JSON.stringify({id}))}'><td colspan="9">${esc(lname(id))} <span class="muted" style="font-weight:400">${esc(l.gstin||(l.pan?'PAN '+l.pan:'Unregistered'))}${l.state?' · '+esc(STATE_NAME[l.state]||''):''} · ${by[id].length} bills</span></td><td></td><td></td><td></td><td></td></tr>${body}
    <tr class="tot"><td colspan="8">Total · ${esc(lname(id))}</td>${cells(pt)}</tr>`}).join('');
  const rs=Object.values(rateSum).sort((a,b)=>a.dir.localeCompare(b.dir)||a.rate-b.rate);
  return `${head('Party-wise bills',`${periodSub()} · ${list.length} bills · every line with HSN and GST rate`,`<button class="btn" type="button" data-go="scan">AI bill scan</button>${exportBtn('party-wise-bills')}`)}
@@ -1248,6 +1253,7 @@ VIEWS['ledger-form']={form:true,render:p=>{const l=p.id?L(p.id):{group:p.group||
  <div id="partyBox"><div class="sec-t">GST and address</div><div class="form">
  <div class="f"><label for="l_reg">Registration type</label><select id="l_reg" name="regType">${['Regular','Composition','Unregistered','Consumer'].map(x=>`<option ${l.regType===x?'selected':''}>${x}</option>`).join('')}</select></div>
  <div class="f"><label for="l_gstin">GSTIN</label><input id="l_gstin" name="gstin" maxlength="15" value="${esc(l.gstin)}"><span class="hint" id="gstHint"></span></div>
+ <div class="f"><label for="l_pan">PAN</label><input id="l_pan" name="pan" maxlength="10" value="${esc(l.pan)}" placeholder="For job workers without GST"></div>
  <div class="f"><label for="l_state">State</label><select id="l_state" name="state">${stateOpts(l.state)}</select></div>
  <div class="f"><label for="l_email">Email</label><input id="l_email" name="email" value="${esc(l.email)}"></div>
  <div class="f w2"><label for="l_addr">Address</label><input id="l_addr" name="address" value="${esc(l.address)}"></div>
@@ -1260,10 +1266,10 @@ VIEWS['ledger-form']={form:true,render:p=>{const l=p.id?L(p.id):{group:p.group||
  <div class="bar"><button class="btn pri" type="submit">Save ledger</button><span class="hint" id="lErr"></span></div></form>`},
  after:(el,p)=>{const l=p.id?L(p.id):null;const f=$('#lf');
   const vis=()=>{const g=$('#l_group').value;$('#partyBox').hidden=!(inGroup(g,'sd')||inGroup(g,'sc'));$('#bankBox').hidden=!(inGroup(g,'bank')||inGroup(g,'bod'))};vis();$('#l_group').onchange=vis;
-  $('#l_gstin').oninput=e=>{const g=e.target.value.toUpperCase();const ok=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g);$('#gstHint').textContent=g?(ok?'Valid format · '+(STATE_NAME[g.slice(0,2)]||''):'Check the GSTIN: 15 characters, like 27ABCDE1234F1Z5'):'';if(ok){$('#l_state').value=g.slice(0,2);$('#l_reg').value='Regular'}};$('#l_gstin').oninput({target:$('#l_gstin')});
+  $('#l_gstin').oninput=e=>{const g=e.target.value.toUpperCase();const ok=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g);$('#gstHint').textContent=g?(ok?'Valid format · '+(STATE_NAME[g.slice(0,2)]||''):'Check the GSTIN: 15 characters, like 27ABCDE1234F1Z5'):'';if(ok){$('#l_state').value=g.slice(0,2);$('#l_reg').value='Regular';if(!$('#l_pan').value)$('#l_pan').value=g.slice(2,12)}};$('#l_gstin').oninput({target:$('#l_gstin')});
   $('#delL')&&($('#delL').onclick=()=>{const used=Object.values(S.vouchers).some(v=>(v.entries||[]).some(e=>e.l===l.id));if(used){toast('This ledger has vouchers. Delete or move those first.');return}confirmBox('Delete ledger?',l.name+' will be removed.','Delete',async()=>{await del('ledgers',l.id);formDirty=false;go('ledgers',{},false)})});
   f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.name=d.name.trim();const ex=ledgerByName(d.name);if(ex&&ex.id!==l?.id){$('#lErr').textContent='A ledger with this name already exists.';return}
-   d.gstin=(d.gstin||'').toUpperCase().trim();d.op=r2(d.op);if(l?.sys)d.group=l.group;
+   d.gstin=(d.gstin||'').toUpperCase().trim();d.pan=(d.pan||'').toUpperCase().trim();if(d.pan&&!isPan(d.pan)){$('#lErr').textContent='PAN should look like ABCDE1234F.';return}d.op=r2(d.op);if(l?.sys)d.group=l.group;
    const out={...(l||{}),...d,id:l?.id||uid('L')};await put('ledgers',out);formDirty=false;toast('Ledger saved');if(hist.length&&hist[hist.length-1].view==='vch')back();else go('ledgers',{},false)}}};
 VIEWS.ledgers={render:p=>{const B=balances('0000-01-01',P.to);const q=(p.q||'').toLowerCase();const g=p.g||'';
  const list=Object.values(S.ledgers).filter(l=>(!q||l.name.toLowerCase().includes(q)||(l.gstin||'').toLowerCase().includes(q))&&(!g||inGroup(l.group,g))).sort((a,b)=>a.name.localeCompare(b.name));

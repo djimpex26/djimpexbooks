@@ -16,10 +16,11 @@ const json = (body: unknown, status = 200) =>
 const party = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "gstin", "state_code", "address", "phone"],
+  required: ["name", "gstin", "pan", "state_code", "address", "phone"],
   properties: {
     name: { type: "string", description: "Business name exactly as printed, without M/s." },
     gstin: { type: "string", description: "15-character GSTIN in capitals, or empty." },
+    pan: { type: "string", description: "10-character PAN in capitals if printed (job workers often show only a PAN), else characters 3-12 of the GSTIN, else empty." },
     state_code: { type: "string", description: "Two-digit GST state code (e.g. 07 Delhi), from the GSTIN or address; empty if unknown." },
     address: { type: "string" },
     phone: { type: "string" },
