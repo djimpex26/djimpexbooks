@@ -408,7 +408,7 @@ async function flush(){if(flushing||!CLOUD.outbox.length||!navigator.onLine||!CL
  try{while(CLOUD.outbox.length){const batch=CLOUD.outbox.slice(0,200);
    const {error}=await CLOUD.sb.from('records').upsert(batch.map(o=>({company:CLOUD.company,col:o.col,id:o.id,data:o.data||{},deleted:o.deleted})),{onConflict:'company,col,id'});if(error)throw error;
    CLOUD.outbox=CLOUD.outbox.filter(o=>!batch.includes(o));await IDB.set('outbox',CLOUD.outbox).catch(()=>{})}}
- catch(e){console.warn('sync failed',e);if(/row-level security|permission/i.test(e?.message||''))toast('Sync refused: this login has not been given access yet.')}
+ catch(e){console.warn('sync failed',e);const m=e?.message||'';if(/permission denied for/i.test(m))toast('Sync refused: the cloud database is missing its access grants. Run the latest supabase/schema.sql in Supabase.');else if(/row-level security/i.test(m))toast('Sync refused: this login has not been given access yet.')}
  flushing=false;setStoreLabel()}
 async function cloudSignOut(){if(CLOUD.outbox.length){toast(`${CLOUD.outbox.length} changes have not synced yet. Connect to the internet first.`);return}await CLOUD.sb.auth.signOut();await IDB.set('state',null);location.reload()}
 function blobToB64(b){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.readAsDataURL(b)})}
