@@ -12,6 +12,7 @@
   --f-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
+:root[data-theme="light"]{color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0e141a; --panel:#161f28; --panel2:#1b2631; --ink:#e5ecf2; --muted:#93a3b2; --line:#283542;
   --accent:#ff6b4f; --accent-ink:#1a0d09; --accent-soft:#3b1c16; --leaf:#55c48a; --leaf-soft:#173325;
@@ -143,6 +144,7 @@ summary .acc-row span:first-of-type{flex:1}
 .mx-cell-stk{display:block;font-size:10.5px;color:var(--muted);text-align:right}
 .chk{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);font-size:12px;cursor:pointer}
 .chk input{margin:0}
+.chk:has(input[type=radio]:checked){border-color:var(--accent);background:var(--accent-soft)}
 .errlist{max-height:180px;overflow:auto;font-size:12.5px;color:var(--bad);margin:6px 0;padding-left:18px}
 @media print{body *{visibility:hidden!important}#paper,#paper *{visibility:visible!important}#paper{position:absolute;left:0;top:0;box-shadow:none;width:100%}body::before{display:none}}
 /* invoice paper */
@@ -169,6 +171,17 @@ summary .acc-row span:first-of-type{flex:1}
 @media (max-width:520px){.form{grid-template-columns:minmax(0,1fr)}.f.w2{grid-column:auto}.vt{grid-template-columns:minmax(0,1fr)}.kpi .v{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<script>
+/* Theme for this device: 'light', 'dark' or 'system' (follows the phone or computer setting). */
+const THEMES=[['system','System default'],['light','Light'],['dark','Dark']];
+function themeGet(){try{const t=localStorage.getItem('dj-theme');return t==='light'||t==='dark'?t:'system'}catch(e){return 'system'}}
+function themeApply(t){t=t||themeGet();const r=document.documentElement;if(t==='system')r.removeAttribute('data-theme');else r.setAttribute('data-theme',t);
+ const dark=t==='dark'||(t==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+ let m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m)}m.content=dark?'#0e141a':'#eef1f4'}
+function themeSet(t){try{localStorage.setItem('dj-theme',t)}catch(e){}themeApply(t)}
+themeApply();
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeGet()==='system')themeApply('system')})}catch(e){}
+</script>
 
 <header class="top">
   <button class="btn sm menu-btn" id="menuBtn" type="button">Menu</button>
@@ -1510,6 +1523,9 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
  const box=(k,l)=>`<label class="chk"><input type="checkbox" name="bc_${k}" ${bc[k]?'checked':''}>${esc(l)}</label>`;
  const dev=devOn();const n=k=>Object.keys(S[k]||{}).length;
  return `${head('Settings','Options for the whole app. With cloud sync, saved settings reach every device.','<button class="btn" type="button" data-go="company">Company &amp; GST details</button>')}
+ <div class="card"><div class="sec-t" style="margin-top:0">Theme on this device</div>
+ <div class="chips" role="radiogroup" aria-label="Theme">${THEMES.map(([k,l])=>`<label class="chk"><input type="radio" name="appTheme" value="${k}" ${themeGet()===k?'checked':''}>${l}</label>`).join('')}</div>
+ <p class="hint">System default follows the light or dark setting of this phone or computer. Each device keeps its own choice.</p></div>
  <form id="stf" class="card" data-save>
  <div class="sec-t" style="margin-top:0">Dropdown lists</div>
  <p class="hint">One value per line. These are the choices offered when you create items and enter bills. A new value typed on an item is added here automatically.</p>
@@ -1555,6 +1571,7 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
    const bill={};for(const k of Object.keys(BILL_DEF))bill[k]=fd.has('bc_'+k);
    await put('company',{...c,lists,customParams:cp,bill,invParams:fd.getAll('invParams'),invLayout:fd.get('invLayout'),invSizeSummary:fd.get('invSizeSummary'),terms:fd.get('terms'),gstRule:{limit,lo:+fd.get('gLo'),hi:+fd.get('gHi')},prefixes,invPrefix:String(fd.get('pre_sales')||'').trim().replace(/\//g,'-')||'UT'});
    formDirty=false;toast('Settings saved');render()};
+  document.querySelectorAll('input[name=appTheme]').forEach(r=>r.onchange=()=>{themeSet(r.value);toast('Theme: '+THEMES.find(x=>x[0]===r.value)[1])});
   $('#devT').onchange=e=>{devSet(e.target.checked);render()};
   if(!devOn())return;
   const fill=()=>{const col=$('#dvCol').value;const recs=col==='company'?[['company','Company']]:Object.values(S[col]||{}).map(x=>[x.id,devLabel(col,x)]).sort((a,b)=>a[1].localeCompare(b[1]));$('#dvId').innerHTML=recs.map(([id,l])=>`<option value="${esc(id)}">${esc(l)}</option>`).join('');$('#dvJson').value='';$('#dvMsg').textContent=''};

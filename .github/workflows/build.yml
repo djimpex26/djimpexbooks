@@ -34,6 +34,9 @@ jobs:
         run: npx capacitor-assets generate --android --iconBackgroundColor '#fff6f2' --splashBackgroundColor '#fff6f2'
         continue-on-error: true
       - run: npx cap sync android
+      - name: Let the app follow the phone's light or dark setting
+        run: sed -i 's/Theme\.AppCompat\.Light\./Theme.AppCompat.DayNight./g' android/app/src/main/res/values/styles.xml
+        continue-on-error: true
       - name: Use the shared signing key so new builds install over old ones
         run: mkdir -p ~/.android && cp android-keys/debug.keystore ~/.android/debug.keystore
       - name: Build APK
