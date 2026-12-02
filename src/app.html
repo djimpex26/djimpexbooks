@@ -63,6 +63,7 @@ main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px
 .btn.sm{padding:2px 8px;font-size:12px}
 .btn.danger{color:var(--bad)}
 .btn.link{border:0;background:none;color:var(--accent);padding:0;cursor:pointer}
+.scan-pages{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.scan-pg{width:120px}.scan-pg img{width:120px;height:160px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:4px;display:block}.scan-pdf{width:120px;height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:4px;background:var(--panel2);font-weight:600;text-align:center;overflow:hidden;word-break:break-all}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;min-width:0}
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -253,14 +254,14 @@ function fyOf(d){const y=+d.slice(0,4),m=+d.slice(5,7);const s=m>=4?y:y-1;return
 function computeInv(v,ctx){
  const co=ctx.company||{}, inter=isInter(co.state,v.pos);
  const T={taxable:0,cgst:0,sgst:0,igst:0,qty:0};
- v.lines=(v.lines||[]).filter(l=>l.item&&(+l.qty)).map(l=>{
+ v.lines=(v.lines||[]).filter(l=>(l.item||l.name)&&(+l.qty)).map(l=>{
   const it=ctx.items[l.item]||{};
   const qty=+l.qty||0,rate=+l.rate||0,disc=+l.disc||0;
   const taxable=r2(qty*rate*(1-disc/100));
   const unitNet=qty?taxable/qty:0;
   let g=l.gstSel; if(g===undefined||g===''||g==='auto'){g=(it.gst===undefined||it.gst===''||it.gst==='auto')?autoGst(unitNet):+it.gst} g=+g;
   const tax=taxable*g/100;
-  const o={item:l.item,desc:l.desc||'',name:it.name||l.name||'',hsn:it.hsn||l.hsn||'',unit:it.unit||'PCS',godown:l.godown||'',batch:l.batch||'',qty,rate,disc,gstSel:l.gstSel??'auto',gst:g,taxable,
+  const o={item:l.item||'',desc:l.desc||'',name:it.name||l.name||'',hsn:l.hsn||it.hsn||'',unit:l.unit||it.unit||'PCS',godown:l.godown||'',batch:l.batch||'',qty,rate,disc,gstSel:l.gstSel??'auto',gst:g,taxable,
    cgst:inter?0:r2(tax/2),sgst:inter?0:r2(tax/2),igst:inter?r2(tax):0};
   T.taxable+=o.taxable;T.cgst+=o.cgst;T.sgst+=o.sgst;T.igst+=o.igst;T.qty+=qty;return o});
  for(const k of ['taxable','cgst','sgst','igst'])T[k]=r2(T[k]);
@@ -463,7 +464,7 @@ function movements(from,to){return M('mv'+from+to,()=>{
  const R={};for(const v of vSorted()){if(v.date<from)continue;if(v.date>to)break;
   if(VT[v.type]?.prod){for(const fb of v.fabrics||[]){const r=R[fb.item]||(R[fb.item]={inQ:0,inV:0,outQ:0,outV:0});r.outQ+=+fb.kg||0}for(const ln of v.lines||[]){const r=R[ln.item]||(R[ln.item]={inQ:0,inV:0,outQ:0,outV:0});r.inQ+=+ln.qty||0}continue}
   if(!VT[v.type]?.inv)continue;
-  for(const ln of v.lines||[]){const r=R[ln.item]||(R[ln.item]={inQ:0,inV:0,outQ:0,outV:0});
+  for(const ln of v.lines||[]){if(!ln.item)continue;const r=R[ln.item]||(R[ln.item]={inQ:0,inV:0,outQ:0,outV:0});
    if(VT[v.type].dir>0){r.inQ+=ln.qty;r.inV+=ln.taxable}else{r.outQ+=ln.qty;r.outV+=ln.taxable}}}
  return R})}
 function openingStockBooks(){return M('osb',()=>r2(Object.values(S.items).reduce((a,i)=>a+(+i.opQty||0)*(+i.opRate||0),0)))}
@@ -493,9 +494,9 @@ function nextNo(type,date){
 const MENU=[
  {sec:'Gateway',items:[['D','Dashboard','home']]},
  {sec:'Masters',items:[['C','Create ledger','ledger-form'],['I','Create stock item','item-form'],['Z','Styles (size × colour)','variants'],['A','Ledgers','ledgers'],['M','Stock items','items'],['H','Chart of accounts','coa']]},
- {sec:'Transactions',items:[['V','Vouchers','vch-types'],['K','Day book','daybook']]},
+ {sec:'Transactions',items:[['V','Vouchers','vch-types'],['5','AI bill scan','scan'],['K','Day book','daybook']]},
  {sec:'Banking & GST',items:[['N','Bank reconciliation','brs'],['G','GSTR-1','gstr1'],['3','GSTR-3B','gstr3b']]},
- {sec:'Accounts reports',items:[['B','Balance sheet','bs'],['P','Profit & loss','pl'],['T','Trial balance','tb'],['L','Ledger statement','lstmt'],['O','Outstandings','outstanding'],['R','Sales register','sreg'],['E','Purchase register','preg']]},
+ {sec:'Accounts reports',items:[['B','Balance sheet','bs'],['P','Profit & loss','pl'],['T','Trial balance','tb'],['L','Ledger statement','lstmt'],['O','Outstandings','outstanding'],['R','Sales register','sreg'],['E','Purchase register','preg'],['6','Party-wise bills (HSN & GST)','pbills']]},
  {sec:'Inventory reports',items:[['S','Stock summary','stock'],['X','Parameter matrix','matrix'],['Q','Reorder alerts','reorder'],['W','Godown & batch','godown']]},
  {sec:'Manufacturing',items:[['F','Fabrics (kg)','fabrics'],['1','Production entry','prod'],['2','Production report','prodreg'],['4','Fabric calculator','fabcalc']]},
  {sec:'Company',items:[['Y','Company & GST setup','company'],['J','Settings (F12)','settings'],['U','Import, export & backup','backup']]}
@@ -680,8 +681,9 @@ VIEWS.vch={form:true,render:p=>{
  const type=p.type||'sales',t=VT[type];const v=p.id?S.vouchers[p.id]:null;
  if(p.id&&!v)return head('Voucher not found','It may have been deleted.');
  if(t.prod)return VIEWS.prod.render(p);
+ if(v?.scan)return VIEWS.scan.render({id:v.id});
  return t.inv?invForm(type,v):accForm(type,v)},
- after:(el,p)=>{refreshLists();const type=p.type||'sales';if(VT[type].prod)return VIEWS.prod.after(el,p);VT[type].inv?invAfter(type,p.id?S.vouchers[p.id]:null):accAfter(type,p.id?S.vouchers[p.id]:null);const f=$('main form input,main form select');f&&f.focus()}};
+ after:(el,p)=>{refreshLists();const type=p.type||'sales';if(VT[type].prod)return VIEWS.prod.after(el,p);if(p.id&&S.vouchers[p.id]?.scan)return VIEWS.scan.after(el,{id:p.id});VT[type].inv?invAfter(type,p.id?S.vouchers[p.id]:null):accAfter(type,p.id?S.vouchers[p.id]:null);const f=$('main form input,main form select');f&&f.focus()}};
 
 function invForm(type,v){
  const t=VT[type];const d=v?.date||todayISO();const nn=v?{no:v.no}:nextNo(type,d);
@@ -969,9 +971,10 @@ function accAfter(type,v){
 
 /* ---------- invoice ---------- */
 VIEWS.invoice={render:p=>{const v=S.vouchers[p.id];if(!v)return head('Invoice not found','');
- return `${head(`${VT[v.type].name} ${v.no}`,`${esc(lname(v.party))} · ${fmtD(v.date)} · ₹${inr(v.tot.total)}`,`${canPrint()?'<button class="btn" type="button" onclick="window.print()">Print</button>':''}<button class="btn pri" type="button" id="pdfBtn">${canPrint()?'Download PDF':'Download / print PDF'}</button><button class="btn" type="button" id="htmlBtn">Download HTML</button><button class="btn" type="button" data-go="vch" data-p='${esc(JSON.stringify({type:v.type,id:v.id}))}'>Alter</button>`)}
+ return `${head(`${VT[v.type].name} ${v.no}`,`${esc(lname(v.party))} · ${fmtD(v.date)} · ₹${inr(v.tot.total)}`,`${canPrint()?'<button class="btn" type="button" onclick="window.print()">Print</button>':''}<button class="btn pri" type="button" id="pdfBtn">${canPrint()?'Download PDF':'Download / print PDF'}</button><button class="btn" type="button" id="htmlBtn">Download HTML</button><button class="btn" type="button" data-go="vch" data-p='${esc(JSON.stringify({type:v.type,id:v.id}))}'>Alter</button>${(v.scan?.files||[]).map((f,i)=>`<button class="btn" type="button" data-scanfile="${esc(f)}">View scan${v.scan.files.length>1?' '+(i+1):''}</button>`).join('')}${v.scan?.gmail?.url?`<a class="btn" href="${esc(v.scan.gmail.url)}" target="_blank" rel="noopener">Open email</a>`:''}`)}
  <div class="paper-wrap"><div class="paper" id="paper">${invoiceHTML(v)}</div></div>`},
  after:(el,p)=>{const v=S.vouchers[p.id];if(!v)return;const fn=(v.no||'invoice').replace(/[^\w-]+/g,'_');
+  $$('[data-scanfile]').forEach(b=>b.onclick=()=>openScanFile(b.dataset.scanfile));
   $('#htmlBtn').onclick=()=>saveFile(fn+'.html',`<!doctype html><meta charset="utf-8"><title>${esc(v.no)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:4px 5px;vertical-align:top}th{background:#eee}.n{text-align:right;white-space:nowrap}.nb td{border:0;padding:2px 0}h2{text-align:center;letter-spacing:.08em}.co{font-size:20px;font-weight:700}@media print{body{margin:0}}</style>`+invoiceHTML(v));
   $('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparing…';
    try{if(!window.html2canvas||!window.jspdf)throw new Error('PDF tools did not load');const canvas=await html2canvas($('#paper'),{scale:2,backgroundColor:'#ffffff'});
@@ -1007,6 +1010,229 @@ function invoiceHTML(v){
  <table><tr><td style="width:60%">${co.bankName?`<b>Bank details</b><br>${esc(co.bankName)}<br>A/c no: ${esc(co.bankAc)} · IFSC: ${esc(co.bankIfsc)}<br>`:''}<b>Terms</b><br>${esc(co.terms)}${v.narr?`<br><b>Remarks:</b> ${esc(v.narr)}`:''}</td>
  <td style="text-align:right">for <b>${esc(co.name)}</b><br><br><br><br>Authorised signatory</td></tr></table>
  <p style="text-align:center;color:#666;font-size:10px;margin:6px 0 0">This is a computer generated ${title.toLowerCase()}. E. &amp; O.E.</p>`}
+
+/* ---------- AI bill scan: camera or files -> AI reading -> party ledger + voucher ---------- */
+// Scanned bills are stored as ordinary vouchers. Their lines may carry no stock item: such a line keeps its own
+// description, HSN, unit and GST rate, posts to the party ledger and GST ledgers, and does not move stock.
+const SCAN={pages:[],filter:'doc',queue:[],busy:false};
+const SCAN_TYPES=[['purchase','Purchase bill'],['sales','Sales bill'],['debitnote','Debit note (purchase return)'],['creditnote','Credit note (sales return)']];
+const GST_RATES=[0,0.25,3,5,12,18,28,40];
+function loadImg(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('Could not open '+file.name));im.src=u})}
+/* Adobe-Scan-like clean-up: straighten by quarter turns, grey document mode with white paper, or black & white. */
+async function renderPage(pg){if(pg.kind==='pdf')return;const im=pg.im||(pg.im=await loadImg(pg.file));const max=2000;
+ let w=im.naturalWidth,h=im.naturalHeight;const s=Math.min(1,max/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);const r=(((pg.rot||0)%360)+360)%360;
+ const c=document.createElement('canvas');c.width=r%180?h:w;c.height=r%180?w:h;const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(r*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h);
+ const f=pg.filter||SCAN.filter;
+ if(f!=='colour'){const d=x.getImageData(0,0,c.width,c.height),a=d.data;const hist=new Uint32Array(256);
+  for(let i=0;i<a.length;i+=4){const g=(a[i]*299+a[i+1]*587+a[i+2]*114)/1000|0;a[i]=g;hist[g]++}
+  const n=a.length/4;let lo=0,hi=255,acc=0;while(lo<254&&(acc+=hist[lo])<n*.01)lo++;acc=0;while(hi>lo+1&&(acc+=hist[hi])<n*.04)hi--;if(hi-lo<30){lo=0;hi=255}
+  const k=255/(hi-lo);for(let i=0;i<a.length;i+=4){let v=(a[i]-lo)*k;if(f==='bw')v=v>160?255:0;else v=v<0?0:v>255?255:v;a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}
+ pg.src=c.toDataURL('image/jpeg',.82);pg.w=c.width;pg.h=c.height}
+function addScanFiles(files){for(const file of files){const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);
+  if(!pdf&&!/^image\//.test(file.type)){toast(file.name+' is not a photo or PDF.');continue}
+  if(file.size>15e6){toast(file.name+' is larger than 15 MB.');continue}
+  SCAN.pages.push({id:uid('pg'),file,name:file.name||'scan.jpg',kind:pdf?'pdf':'img',rot:0})}}
+async function pagesPayload(pages){const files=[];
+ for(const p of pages){if(p.kind==='pdf')files.push({name:p.name,type:'application/pdf',data:await blobToB64(p.file)});else{if(!p.src)await renderPage(p);files.push({name:p.name,type:'image/jpeg',data:p.src.split(',')[1]})}}
+ return files}
+async function aiReadFiles(files){
+ if(!CLOUD.sb)throw new Error('AI scan works with the cloud login. Sign in to the cloud books first.');
+ if(!navigator.onLine)throw new Error('You are offline. AI scan needs the internet.');
+ const co=S.company||{};
+ const {data,error}=await CLOUD.sb.functions.invoke('scan-bill',{body:{files,company:{name:co.name,gstin:co.gstin,state:co.state}}});
+ if(error){let m=error.message;try{const j=await error.context.json();m=j.error||m}catch(e){}throw new Error(m)}
+ if(data?.error)throw new Error(data.error);return data.bill}
+/* One stored PDF per bill: photos become A4 pages; uploaded PDFs are kept as they are. */
+async function scanBlobs(pages){const out=[];const imgs=pages.filter(p=>p.kind==='img');
+ for(const p of pages.filter(p=>p.kind==='pdf'))out.push({name:p.name.replace(/[^\w.-]+/g,'_'),blob:p.file,type:'application/pdf'});
+ if(imgs.length&&window.jspdf){const pdf=new jspdf.jsPDF({unit:'pt',format:'a4'});const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
+  for(let i=0;i<imgs.length;i++){const p=imgs[i];if(!p.src)await renderPage(p);if(i)pdf.addPage();const s=Math.min(pw/p.w,ph/p.h);pdf.addImage(p.src,'JPEG',(pw-p.w*s)/2,(ph-p.h*s)/2,p.w*s,p.h*s)}
+  out.push({name:'scan.pdf',blob:pdf.output('blob'),type:'application/pdf'})}
+ return out}
+async function storeScan(vid,blobs){if(!CLOUD.sb||!blobs.length)return[];const paths=[];
+ for(const b of blobs){const path=`${CLOUD.company}/${vid}/${Date.now().toString(36)}-${b.name}`;
+  const {error}=await CLOUD.sb.storage.from('bills').upload(path,b.blob,{contentType:b.type,upsert:true});if(error)throw new Error(error.message);paths.push(path)}
+ return paths}
+async function openScanFile(path){try{const {data,error}=await CLOUD.sb.storage.from('bills').createSignedUrl(path,600);if(error)throw error;window.open(data.signedUrl,'_blank')}catch(e){toast('Could not open the scan: '+(e.message||e))}}
+const normName=s=>String(s||'').toLowerCase().replace(/^\s*m\/?s\.?\s+/,'').replace(/\b(pvt|private|ltd|limited|llp|co|company|and|the)\b/g,'').replace(/[^a-z0-9]+/g,'');
+function findParty(name,gstin){gstin=String(gstin||'').toUpperCase().trim();const all=Object.values(S.ledgers);
+ if(gstin){const g=all.find(l=>(l.gstin||'').toUpperCase()===gstin);if(g)return g}
+ const n=normName(name);return n?all.find(l=>(inGroup(l.group,'sd')||inGroup(l.group,'sc'))&&normName(l.name)===n)||null:null}
+const isGstin=g=>/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(String(g||'').toUpperCase());
+/* AI reading -> editable draft */
+function draftFromBill(b,extra={}){const co=S.company||{};const mine=g=>!!(g&&co.gstin&&String(g).toUpperCase().trim()===co.gstin.toUpperCase());
+ const weSell=mine(b.seller?.gstin)||(!mine(b.buyer?.gstin)&&(b.doc_type==='sales'||(b.doc_type!=='purchase'&&normName(b.seller?.name)===normName(co.name))));
+ const type=b.doc_type==='credit_note'?(weSell?'creditnote':'debitnote'):b.doc_type==='debit_note'?(weSell?'debitnote':'creditnote'):(weSell?'sales':'purchase');
+ const pt=(weSell?b.buyer:b.seller)||{};const gstin=String(pt.gstin||'').toUpperCase().replace(/\s/g,'');
+ const pstate=(isGstin(gstin)?gstin.slice(0,2):'')||(STATE_NAME[pt.state_code]?pt.state_code:'');
+ const igst=(b.lines||[]).some(l=>+l.igst>0)||+b.totals?.igst>0;
+ let pos=co.state||'';if(igst){pos=[b.place_of_supply,pstate].find(s=>STATE_NAME[s]&&s!==co.state)||'97'}
+ const lines=(b.lines||[]).map(l=>{const qty=+l.qty||1;let rate=+l.rate||0,disc=+l.discount_pct||0;const taxable=+l.taxable||r2(qty*rate*(1-disc/100));
+   if(Math.abs(r2(qty*rate*(1-disc/100))-taxable)>0.5){rate=r2(taxable/qty);disc=0}
+   const it=itemByName(l.description);return{item:it?.id||'',name:String(l.description||'').trim()||'Goods',hsn:String(l.hsn||'').replace(/\D/g,''),unit:(l.unit||'PCS').toUpperCase(),qty,rate,disc,gstSel:+l.gst_rate||0}}).filter(l=>l.qty&&(l.rate||l.name));
+ const found=findParty(pt.name,gstin);
+ return{type,billNo:String(b.invoice_no||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(b.invoice_date||'')?b.invoice_date:todayISO(),
+  party:found?found.name:String(pt.name||'').trim(),partyId:found?.id||'',gstin:found?.gstin||gstin,pstate:found?.state||pstate,address:pt.address||'',phone:pt.phone||'',
+  pos,ledger:'',lines,billTotal:+b.totals?.total||0,confidence:b.confidence||'',notes:b.notes||'',isBill:b.is_bill!==false,narr:'',...extra}}
+function draftFromVoucher(v){const p=L(v.party)||{};const sale=v.type==='sales'||v.type==='creditnote';
+ return{id:v.id,type:v.type,billNo:sale?v.no:(v.supInv||''),date:sale?v.date:(v.supDate||v.date),vdate:v.date,party:p.name||'',partyId:v.party,gstin:p.gstin||'',pstate:p.state||'',address:p.address||'',phone:p.phone||'',pos:v.pos,ledger:v.ledger||'',
+  lines:(v.lines||[]).map(l=>({item:l.item||'',name:l.name||S.items[l.item]?.name||'',hsn:l.hsn||'',unit:l.unit||'PCS',qty:l.qty,rate:l.rate,disc:l.disc||0,gstSel:l.gstSel==='auto'||l.gstSel===undefined?l.gst:l.gstSel})),
+  billTotal:v.scan?.billTotal||0,confidence:v.scan?.confidence||'',notes:v.scan?.notes||'',narr:v.narr||'',files:v.scan?.files||[],gmail:v.scan?.gmail||null,source:v.scan?.source||'',isBill:true}}
+function draftVoucher(d){const sale=d.type==='sales'||d.type==='creditnote';
+ const lines=d.lines.filter(l=>(l.item||l.name)&&+l.qty).map(l=>({item:l.item||'',name:l.item?'':l.name,desc:l.item&&l.name&&l.name!==S.items[l.item]?.name?l.name:'',hsn:l.hsn||'',unit:l.unit||'PCS',qty:+l.qty,rate:+l.rate||0,disc:+l.disc||0,gstSel:+l.gstSel||0}));
+ return computeInv({type:d.type,pos:d.pos,party:d.partyId,ledger:d.ledger||(sale?'L-sales':'L-pur'),lines},{company:S.company,items:S.items})}
+function lineCalc(d,l){if(!(l.item||l.name)||!+l.qty)return null;const v=draftVoucher({...d,lines:[l]});return v.lines[0]||null}
+function scanCheck(d){const v=draftVoucher(d);const diff=d.billTotal?r2(v.tot.total-d.billTotal):0;const errs=[];
+ if(!d.party.trim())errs.push('Party name is missing.');if(!d.billNo.trim())errs.push('Bill number is missing.');if(!v.lines.length)errs.push('No lines with a quantity.');
+ if(d.gstin&&!isGstin(d.gstin))errs.push('GSTIN '+d.gstin+' does not look valid.');
+ const dup=scanDuplicate(d);if(dup)errs.push(`Already in the books as ${VT[dup.type].name} ${dup.no} (${fmtD(dup.date)}).`);
+ if(Math.abs(diff)>1)errs.push(`Total works out to ₹${inr(v.tot.total)}, the bill says ₹${inr(d.billTotal)}.`);
+ return{v,diff,errs,ok:!errs.length}}
+function scanDuplicate(d){const sale=d.type==='sales'||d.type==='creditnote';const no=d.billNo.trim().toLowerCase();if(!no)return null;const pid=d.partyId||findParty(d.party,d.gstin)?.id;
+ return Object.values(S.vouchers).find(x=>x.id!==d.id&&x.type===d.type&&(sale?String(x.no).toLowerCase()===no:(String(x.supInv||'').toLowerCase()===no&&x.party===pid)))||null}
+async function saveDraft(d,blobs){const chk=scanCheck(d);const hard=chk.errs.filter(e=>!/^Total works out/.test(e));if(hard.length)throw new Error(hard.join(' '));
+ const sale=d.type==='sales'||d.type==='creditnote';
+ let party=d.partyId&&L(d.partyId)||findParty(d.party,d.gstin);
+ if(!party){const ex=ledgerByName(d.party);if(ex)party=ex;else{party={id:uid('L'),name:d.party.trim(),group:sale?'sd':'sc',op:0,opType:'Dr',regType:d.gstin?'Regular':'Unregistered',gstin:d.gstin||'',state:d.pstate||'',address:d.address||'',phone:d.phone||''};await put('ledgers',party)}}
+ else if((d.gstin&&!party.gstin)||(d.pstate&&!party.state)){party={...party,gstin:party.gstin||d.gstin,state:party.state||d.pstate,address:party.address||d.address};await put('ledgers',party)}
+ d.partyId=party.id;const old=d.id?S.vouchers[d.id]:null;const vid=d.id||uid('V');
+ let files=d.files||[];if(blobs?.length){try{files=[...files,...await storeScan(vid,blobs)]}catch(e){toast('The bill was saved, but its scan could not be stored: '+e.message)}}
+ const vdate=sale?d.date:(old?.date||d.vdate||d.date);
+ let no=old?.no;if(sale)no=d.billNo.trim();if(!no)no=nextNo(d.type,vdate).no;const nn=nextNo(d.type,vdate);
+ const v=draftVoucher(d);
+ const out={...(old||{}),...v,id:vid,type:d.type,no,date:vdate,party:party.id,pos:d.pos,ledger:v.ledger,gstin:party.gstin||'',partyState:party.state||'',
+  supInv:sale?'':d.billNo.trim(),supDate:sale?'':d.date,narr:d.narr||'',created:old?.created||Date.now(),fy:fyOf(vdate),seq:old?.seq||(no===nn.no?nn.seq:0),
+  scan:{ai:true,files,billTotal:d.billTotal||0,confidence:d.confidence||'',notes:d.notes||'',source:d.source||old?.scan?.source||'scan',gmail:d.gmail||null,at:old?.scan?.at||Date.now()}};
+ computeInv(out,{company:S.company,items:S.items});await put('vouchers',out);return out}
+
+/* Screen: capture, read, review and post */
+function scanPagesHTML(){if(!SCAN.pages.length)return '<div class="empty muted" style="padding:18px 0">No pages yet. Scan with the camera or add photos and PDFs of bills.</div>';
+ return `<div class="scan-pages">${SCAN.pages.map((p,i)=>`<div class="scan-pg" data-pg="${p.id}">${p.kind==='pdf'?`<div class="scan-pdf">PDF<br><small>${esc(p.name)}</small></div>`:`<img alt="Page ${i+1}" src="${p.src||''}">`}
+  <div class="bar" style="margin:4px 0 0;gap:4px">${p.kind==='img'?'<button class="btn sm" type="button" data-rot="-90" title="Rotate left">⟲</button><button class="btn sm" type="button" data-rot="90" title="Rotate right">⟳</button>':''}<button class="btn sm danger" type="button" data-rmpg title="Remove page">✕</button><span class="muted" style="font-size:11px">${i+1}</span></div></div>`).join('')}</div>`}
+function scanReviewHTML(d){const sale=d.type==='sales'||d.type==='creditnote';const mains=ledgersIn(sale?'sales':'pur');const chk=scanCheck(d);const T=chk.v.tot;
+ const known=d.partyId&&L(d.partyId);
+ return `<form id="scf" class="card" data-save style="margin-top:12px">
+ ${d.confidence&&d.confidence!=='high'?`<div class="banner" style="margin-bottom:10px"><b>Check this bill carefully.</b> The AI was ${esc(d.confidence)} confidence.${d.notes?' '+esc(d.notes):''}</div>`:d.notes?`<p class="hint" style="margin-top:0">AI note: ${esc(d.notes)}</p>`:''}
+ ${d.isBill===false?'<div class="banner" style="margin-bottom:10px"><b>This may not be a bill.</b> Check before saving.</div>':''}
+ <div class="form">
+  <div class="f"><label for="sc_type">Entry</label><select id="sc_type" name="type">${SCAN_TYPES.map(([k,l])=>`<option value="${k}" ${k===d.type?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="f"><label for="sc_no">${sale?'Invoice no.':'Supplier bill no.'}</label><input id="sc_no" name="billNo" value="${esc(d.billNo)}" required></div>
+  <div class="f"><label for="sc_date">Bill date</label><input id="sc_date" name="date" type="date" value="${esc(d.date)}" required></div>
+  <div class="f"><label for="sc_led">${sale?'Sales ledger':'Purchase ledger'}</label><select id="sc_led" name="ledger">${mains.map(l=>`<option value="${l.id}" ${l.id===(d.ledger||(sale?'L-sales':'L-pur'))?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>
+  <div class="f w2"><label for="sc_party">${sale?'Customer':'Supplier'} (party ledger)</label><input id="sc_party" name="party" list="dl-parties" value="${esc(d.party)}" required autocomplete="off">
+   <span class="hint">${known?`Posts to existing ledger <b>${esc(known.name)}</b>${known.gstin?' · '+esc(known.gstin):''}`:`A new ledger will be created under ${sale?'Sundry Debtors':'Sundry Creditors'}`}</span></div>
+  <div class="f"><label for="sc_gstin">Party GSTIN</label><input id="sc_gstin" name="gstin" maxlength="15" value="${esc(d.gstin)}"></div>
+  <div class="f"><label for="sc_pos">Place of supply ${T.inter?'(IGST)':'(CGST + SGST)'}</label><select id="sc_pos" name="pos">${stateOpts(d.pos)}</select></div>
+ </div>
+ <div class="sec-t">Bill lines</div>
+ <div class="tw"><table class="t lines"><thead><tr><th>Description</th><th>Stock item <span class="muted" style="font-weight:400">optional</span></th><th>HSN</th><th class="n">Qty</th><th>Unit</th><th class="n">Rate</th><th class="n">Disc %</th><th>GST %</th><th class="n">Taxable</th><th class="n">Tax</th><th class="n">Amount</th><th></th></tr></thead>
+ <tbody id="sclines">${d.lines.map((l,i)=>{const c=lineCalc(d,l);const tax=c?c.cgst+c.sgst+c.igst:0;return `<tr data-i="${i}">
+  <td><input class="cell" name="name" value="${esc(l.name)}" style="min-width:180px"></td>
+  <td><input class="cell" name="item" list="dl-items" value="${esc(l.item?S.items[l.item]?.name||'':'')}" placeholder="None" style="min-width:120px"></td>
+  <td><input class="cell" name="hsn" list="dl-hsn" value="${esc(l.hsn)}" style="width:80px"></td>
+  <td><input class="cell num" name="qty" inputmode="decimal" value="${esc(l.qty)}" style="width:64px"></td>
+  <td><input class="cell" name="unit" value="${esc(l.unit)}" style="width:54px"></td>
+  <td><input class="cell num" name="rate" inputmode="decimal" value="${esc(l.rate)}" style="width:84px"></td>
+  <td><input class="cell num" name="disc" inputmode="decimal" value="${esc(l.disc||'')}" style="width:54px"></td>
+  <td><select class="cell" name="gstSel">${[...new Set([...GST_RATES,+l.gstSel||0])].sort((a,b)=>a-b).map(r=>`<option value="${r}" ${r===(+l.gstSel||0)?'selected':''}>${r}%</option>`).join('')}</select></td>
+  <td class="n">${c?inr(c.taxable):''}</td><td class="n">${c?inr(tax):''}</td><td class="n">${c?inr(c.taxable+tax):''}</td>
+  <td><button class="btn sm danger" type="button" data-rmline title="Remove line">✕</button></td></tr>`}).join('')}</tbody></table></div>
+ <div class="bar"><button class="btn sm" type="button" id="scAdd">Add line</button></div>
+ <div class="totals"><div>Taxable value</div><div>${inr(T.taxable)}</div>${T.inter?`<div>IGST</div><div>${inr(T.igst)}</div>`:`<div>CGST</div><div>${inr(T.cgst)}</div><div>SGST</div><div>${inr(T.sgst)}</div>`}<div>Round off</div><div>${inr(T.round)}</div>
+  <div class="big">Total</div><div class="big">₹${inr(T.total)}</div>${d.billTotal?`<div>Total printed on the bill</div><div>${Math.abs(chk.diff)>1?`<span class="pill red">₹${inr(d.billTotal)}</span>`:`<span class="pill ok">₹${inr(d.billTotal)} ✓</span>`}</div>`:''}</div>
+ <div class="form" style="margin-top:10px"><div class="f w4"><label for="sc_narr">Narration</label><input id="sc_narr" name="narr" value="${esc(d.narr)}"></div></div>
+ <div class="bar"><button class="btn pri" type="submit">${d.id?'Save changes':'Post to ledger'} <span style="opacity:.7">Ctrl+S</span></button>${d.files?.length?d.files.map((f,i)=>`<button class="btn" type="button" data-scanfile="${esc(f)}">View scan${d.files.length>1?' '+(i+1):''}</button>`).join(''):''}${d.gmail?.url?`<a class="btn" href="${esc(d.gmail.url)}" target="_blank" rel="noopener">Open email</a>`:''}
+  <span class="hint" id="scErr" style="color:var(--bad)">${chk.errs.map(esc).join(' ')}</span></div></form>`}
+function readReview(d){const f=$('#scf');if(!f)return d;const fd=Object.fromEntries(new FormData(f));
+ const lines=$$('#sclines tr').map(tr=>{const g=n=>$(`[name=${n}]`,tr).value.trim();const it=itemByName(g('item'));return{item:it?.id||'',name:g('name')||(it?.name||''),hsn:g('hsn')||(it?.hsn||''),unit:(g('unit')||'PCS').toUpperCase(),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:+g('gstSel')||0}});
+ const party=fd.party.trim();const found=ledgerByName(party);const gstin=(fd.gstin||'').toUpperCase().trim();
+ return{...d,type:fd.type,billNo:fd.billNo,date:fd.date,ledger:fd.ledger,party,partyId:found?.id||'',gstin,pstate:found?.state||(isGstin(gstin)?gstin.slice(0,2):d.pstate),pos:fd.pos,narr:fd.narr,lines}}
+VIEWS.scan={form:true,render:p=>{const edit=p.id&&S.vouchers[p.id];
+ if(edit){if(!SCAN.edit||SCAN.edit.id!==p.id)SCAN.edit=draftFromVoucher(edit);
+  return `${head('Alter scanned bill',`${VT[edit.type].name} ${esc(edit.no)} · ${esc(lname(edit.party))}`,`<button class="btn" type="button" data-go="invoice" data-p='${esc(JSON.stringify({id:edit.id}))}'>View voucher</button><button class="btn danger" type="button" id="scDel">Delete</button>`)}<div id="scRev">${scanReviewHTML(SCAN.edit)}</div>`}
+ const q=SCAN.queue;const cloud=!!CLOUD.sb;
+ return `<div id="scanView">${head('AI bill scan','Scan purchase and sales bills. The AI reads the party, GSTIN, bill no., HSN codes, GST rates and amounts, and posts each bill to its party ledger.',`<button class="btn" type="button" data-go="pbills">Party-wise bill report</button>`)}
+ ${cloud?'':'<div class="banner"><b>Sign in to the cloud books to use AI scan.</b> Reading bills runs on your Supabase project.</div>'}
+ <div class="grid g2">
+ <div class="card"><div class="sec-t" style="margin-top:0">1 · Scan one bill</div>
+  <div class="bar"><label class="btn pri" for="scCam">Scan with camera</label><input id="scCam" type="file" accept="image/*" capture="environment" hidden>
+   <label class="btn" for="scPick">Add photos / PDF</label><input id="scPick" type="file" accept="image/*,application/pdf" multiple hidden>
+   <div class="f" style="flex-basis:150px"><label for="scFilter">Look</label><select id="scFilter"><option value="doc" ${SCAN.filter==='doc'?'selected':''}>Document (clean white)</option><option value="bw" ${SCAN.filter==='bw'?'selected':''}>Black &amp; white</option><option value="colour" ${SCAN.filter==='colour'?'selected':''}>Original colour</option></select></div></div>
+  <p class="hint">Hold the phone straight over the bill in good light. Add every page of a long bill, then press Read bill.</p>
+  <div id="scPages">${scanPagesHTML()}</div>
+  <div class="bar"><button class="btn pri" type="button" id="scRead" ${SCAN.pages.length&&cloud?'':'disabled'}>Read bill with AI</button>${SCAN.pages.length?'<button class="btn" type="button" id="scClear">Clear pages</button>':''}<span class="hint" id="scMsg"></span></div></div>
+ <div class="card"><div class="sec-t" style="margin-top:0">2 · Many bills at once</div>
+  <p class="muted" style="margin-top:0">Pick many PDFs or photos. Each file is read as a separate bill. Bills whose totals tally can be posted together; the rest wait for you to check.</p>
+  <div class="bar"><label class="btn" for="scBulk">Choose bill files</label><input id="scBulk" type="file" accept="image/*,application/pdf" multiple hidden>
+  ${q.some(x=>x.st==='ready'&&scanCheck(x.d).ok)?`<button class="btn pri" type="button" id="scPostAll">Post all that tally (${q.filter(x=>x.st==='ready'&&scanCheck(x.d).ok).length})</button>`:''}${q.length&&!SCAN.busy?'<button class="btn" type="button" id="scQClear">Clear list</button>':''}</div>
+  ${q.length?`<div class="tw"><table class="t"><thead><tr><th>File</th><th>Party</th><th>Bill</th><th class="n">Total</th><th>Status</th><th></th></tr></thead><tbody>${q.map((x,i)=>{const c=x.d?scanCheck(x.d):null;
+   return `<tr><td>${esc(x.name)}</td><td>${esc(x.d?.party||'')}</td><td>${x.d?esc(x.d.billNo)+'<br><span class="muted">'+fmtD(x.d.date)+'</span>':''}</td><td class="n">${x.d?inr(c.v.tot.total):''}</td>
+   <td>${x.st==='wait'?'Waiting':x.st==='read'?'Reading…':x.st==='err'?`<span class="pill red">Failed</span> <span class="muted">${esc(x.err)}</span>`:x.st==='saved'?`<span class="pill ok">Posted</span> ${esc(x.no||'')}`:c.ok?'<span class="pill ok">Tallies</span>':`<span class="pill warn">Check</span> <span class="muted">${esc(c.errs[0]||'')}</span>`}</td>
+   <td>${x.st==='ready'?`<button class="btn sm" type="button" data-qrev="${i}">Review</button>`:x.st==='err'?`<button class="btn sm" type="button" data-qretry="${i}">Retry</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:''}</div>
+ </div>
+ <div id="scRev">${SCAN.cur?scanReviewHTML(SCAN.cur):''}</div></div>`},
+ after:(el,p)=>{refreshLists();
+  const rerender=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
+  const bindReview=(get,set,onSave)=>{const box=$('#scRev');if(!$('#scf'))return;
+   const redraw=()=>{set(readReview(get()));const a=document.activeElement;const nm=a?.name,ti=a?.closest('tr')?.dataset.i;box.innerHTML=scanReviewHTML(get());bindReview(get,set,onSave);
+    const back=ti!==undefined?$(`#sclines tr[data-i="${ti}"] [name=${nm}]`):nm?$(`#scf [name=${nm}]`):null;if(back){back.focus();try{const L=back.value.length;back.setSelectionRange&&back.setSelectionRange(L,L)}catch(e){}}};
+   const f=$('#scf');let pend=0;f.addEventListener('change',()=>{formDirty=true;if(pend)return;pend=setTimeout(()=>{pend=0;if(f.isConnected)redraw()},0)});
+   $('#scAdd').onclick=()=>{const d=readReview(get());d.lines.push({item:'',name:'',hsn:'',unit:'PCS',qty:1,rate:0,disc:0,gstSel:5});set(d);box.innerHTML=scanReviewHTML(d);bindReview(get,set,onSave);$$('#sclines tr').pop()?.querySelector('[name=name]')?.focus()};
+   f.addEventListener('click',e=>{const rm=e.target.closest('[data-rmline]');if(rm){const d=readReview(get());d.lines.splice(+rm.closest('tr').dataset.i,1);set(d);box.innerHTML=scanReviewHTML(d);bindReview(get,set,onSave)}
+    const sf=e.target.closest('[data-scanfile]');if(sf)openScanFile(sf.dataset.scanfile)});
+   f.onsubmit=async e=>{e.preventDefault();const d=readReview(get());set(d);const err=$('#scErr');const btn=$('button[type=submit]',f);btn.disabled=true;
+    try{const v=await saveDraft(d,onSave.blobs?await onSave.blobs():null);formDirty=false;toast(`${VT[v.type].name} ${v.no} posted to ${lname(v.party)}`);onSave.done(v)}catch(x){err.textContent=x.message;btn.disabled=false}}};
+  if(p.id&&S.vouchers[p.id]){bindReview(()=>SCAN.edit,d=>SCAN.edit=d,{done:v=>{SCAN.edit=null;go('invoice',{id:v.id},false)}});
+   $('#scDel').onclick=()=>confirmBox('Delete this bill?','The voucher is removed from the party ledger and GST reports.','Delete',async()=>{await del('vouchers',p.id);SCAN.edit=null;formDirty=false;toast('Deleted');go('pbills',{},false)});return}
+  const addPages=async files=>{addScanFiles(files);for(const pg of SCAN.pages)if(pg.kind==='img'&&!pg.src)await renderPage(pg).catch(e=>toast(e.message));rerender()};
+  $('#scCam').onchange=e=>{addPages([...e.target.files]);e.target.value=''};$('#scPick').onchange=e=>{addPages([...e.target.files]);e.target.value=''};
+  $('#scFilter').onchange=async e=>{SCAN.filter=e.target.value;for(const pg of SCAN.pages)if(pg.kind==='img')await renderPage(pg);rerender()};
+  $('#scPages').onclick=async e=>{const box=e.target.closest('[data-pg]');if(!box)return;const pg=SCAN.pages.find(x=>x.id===box.dataset.pg);
+   const r=e.target.closest('[data-rot]');if(r){pg.rot=(pg.rot||0)+ +r.dataset.rot;await renderPage(pg);rerender()}
+   if(e.target.closest('[data-rmpg]')){SCAN.pages=SCAN.pages.filter(x=>x!==pg);rerender()}};
+  $('#scClear')&&($('#scClear').onclick=()=>{SCAN.pages=[];SCAN.cur=null;rerender()});
+  $('#scRead').onclick=async()=>{const b=$('#scRead');b.disabled=true;b.textContent='Reading…';$('#scMsg').textContent='This takes 10 to 40 seconds.';
+   try{const bill=await aiReadFiles(await pagesPayload(SCAN.pages));const pages=SCAN.pages.slice();SCAN.cur=draftFromBill(bill,{source:'scan'});SCAN.curPages=pages;SCAN.curQ=null;rerender();$('#scRev').scrollIntoView({behavior:'smooth'})}
+   catch(x){$('#scMsg').textContent=x.message;b.disabled=false;b.textContent='Read bill with AI'}};
+  bindReview(()=>SCAN.cur,d=>{SCAN.cur=d;if(SCAN.curQ)SCAN.curQ.d=d},{blobs:()=>scanBlobs(SCAN.curPages||[]),done:v=>{const x=SCAN.curQ;SCAN.cur=null;SCAN.curPages=null;SCAN.curQ=null;if(x){x.st='saved';x.no=v.no;rerender()}else{SCAN.pages=[];go('invoice',{id:v.id},false)}}});
+  /* bulk */
+  const runQueue=async()=>{if(SCAN.busy)return;SCAN.busy=true;
+   for(const x of SCAN.queue){if(x.st!=='wait')continue;x.st='read';if(cur.view==='scan'&&!$('#scf'))rerender();
+    try{const pg={id:uid('pg'),file:x.file,name:x.name,kind:x.pdf?'pdf':'img',rot:0};x.pages=[pg];const bill=await aiReadFiles(await pagesPayload([pg]));x.d=draftFromBill(bill,{source:'upload'});x.st='ready'}
+    catch(e){x.st='err';x.err=e.message}if(cur.view==='scan'&&!$('#scf'))rerender()}
+   SCAN.busy=false;if(cur.view==='scan'&&!$('#scf'))rerender()};
+  $('#scBulk').onchange=e=>{for(const file of e.target.files){const pdf=file.type==='application/pdf'||/\.pdf$/i.test(file.name);if(!pdf&&!/^image\//.test(file.type))continue;SCAN.queue.push({name:file.name,file,pdf,st:'wait'})}e.target.value='';rerender();runQueue()};
+  $('#scQClear')&&($('#scQClear').onclick=()=>{SCAN.queue=SCAN.queue.filter(x=>x.st==='wait'||x.st==='read');rerender()});
+  $('#scanView').addEventListener('click',async e=>{const rv=e.target.closest('[data-qrev]');if(rv){const x=SCAN.queue[+rv.dataset.qrev];SCAN.cur=x.d;SCAN.curPages=x.pages;SCAN.curQ=x;rerender();$('#scRev').scrollIntoView({behavior:'smooth'});return}
+   const rt=e.target.closest('[data-qretry]');if(rt){SCAN.queue[+rt.dataset.qretry].st='wait';rerender();runQueue()}});
+  $('#scPostAll')&&($('#scPostAll').onclick=async()=>{const b=$('#scPostAll');b.disabled=true;let n=0;
+   for(const x of SCAN.queue){if(x.st!=='ready'||!scanCheck(x.d).ok)continue;try{const v=await saveDraft(x.d,await scanBlobs(x.pages));x.st='saved';x.no=v.no;n++}catch(e){x.err=e.message}}
+   toast(n+' bills posted');rerender()});
+ }};
+
+/* Report: party-wise bills with HSN and GST rate columns */
+VIEWS.pbills={render:p=>{const kind=p.kind||'all';const pid=p.id||'';const types=kind==='p'?['purchase','debitnote']:kind==='s'?['sales','creditnote']:['purchase','debitnote','sales','creditnote'];
+ const list=vSorted().filter(v=>types.includes(v.type)&&v.date>=P.from&&v.date<=P.to&&(!pid||v.party===pid)&&(!p.scan||v.scan));
+ const by={};for(const v of list)(by[v.party]=by[v.party]||[]).push(v);
+ const parties=Object.keys(by).sort((a,b)=>lname(a).localeCompare(lname(b)));
+ const opts=[...new Set(vSorted().filter(v=>VT[v.type]?.inv).map(v=>v.party))].map(id=>[id,lname(id)]).sort((a,b)=>a[1].localeCompare(b[1]));
+ const G0={taxable:0,cgst:0,sgst:0,igst:0,amt:0};const rateSum={};const add=(o,l,s)=>{o.taxable+=s*l.taxable;o.cgst+=s*l.cgst;o.sgst+=s*l.sgst;o.igst+=s*l.igst;o.amt+=s*(l.taxable+l.cgst+l.sgst+l.igst)};
+ const cells=o=>`<td class="n">${inr(o.taxable)}</td><td class="n">${amt(o.cgst)}</td><td class="n">${amt(o.sgst)}</td><td class="n">${amt(o.igst)}</td><td class="n">${inr(o.amt)}</td>`;
+ const rows=parties.map(id=>{const pt={taxable:0,cgst:0,sgst:0,igst:0,amt:0};const l=L(id)||{};
+  const body=by[id].map(v=>{const s=v.type==='creditnote'||v.type==='debitnote'?-1:1;return (v.lines||[]).map((ln,i)=>{add(pt,ln,s);add(G0,ln,s);const rk=(VT[v.type].dir>0?'In':'Out')+'|'+ln.gst;const rr=rateSum[rk]||(rateSum[rk]={dir:VT[v.type].dir>0?'Purchases':'Sales',rate:ln.gst,taxable:0,cgst:0,sgst:0,igst:0,amt:0});add(rr,ln,s);
+   const tag=i===0?`${fmtD(v.date)}</td><td>${esc(VT[v.type].name)}${v.scan?' <span class="pill" title="Scanned with AI">scan</span>':''}</td><td>${esc(v.supInv||v.no)}${v.supInv?`<br><span class="muted">${esc(v.no)}</span>`:''}`:`</td><td></td><td>`;
+   return `<tr class="click" data-go="invoice" data-p='${esc(JSON.stringify({id:v.id}))}'><td>${tag}</td><td>${esc(ln.name||S.items[ln.item]?.name||'')}</td><td>${esc(ln.hsn||'')}</td><td class="n">${inr(s*ln.qty,ln.qty%1?2:0)} ${esc(ln.unit||'')}</td><td class="n">${inr(ln.rate)}</td><td class="n">${ln.gst}%</td>${cells({taxable:s*ln.taxable,cgst:s*ln.cgst,sgst:s*ln.sgst,igst:s*ln.igst,amt:s*(ln.taxable+ln.cgst+ln.sgst+ln.igst)})}</tr>`}).join('')}).join('');
+  return `<tr class="grp click" data-go="lstmt" data-p='${esc(JSON.stringify({id}))}'><td colspan="9">${esc(lname(id))} <span class="muted" style="font-weight:400">${esc(l.gstin||'Unregistered')}${l.state?' · '+esc(STATE_NAME[l.state]||''):''} · ${by[id].length} bills</span></td><td></td><td></td><td></td><td></td></tr>${body}
+   <tr class="tot"><td colspan="8">Total · ${esc(lname(id))}</td>${cells(pt)}</tr>`}).join('');
+ const rs=Object.values(rateSum).sort((a,b)=>a.dir.localeCompare(b.dir)||a.rate-b.rate);
+ return `${head('Party-wise bills',`${periodSub()} · ${list.length} bills · every line with HSN and GST rate`,`<button class="btn" type="button" data-go="scan">AI bill scan</button>${exportBtn('party-wise-bills')}`)}
+ <div class="bar"><div class="f" style="flex-basis:280px"><label for="pbParty">Party ledger</label><select id="pbParty"><option value="">All parties</option>${opts.map(([id,n])=>`<option value="${id}" ${id===pid?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
+  <div class="f"><label for="pbKind">Bills</label><select id="pbKind"><option value="all">Purchases and sales</option><option value="p" ${kind==='p'?'selected':''}>Purchases only</option><option value="s" ${kind==='s'?'selected':''}>Sales only</option></select></div>
+  <label class="chk" style="align-self:end"><input type="checkbox" id="pbScan" ${p.scan?'checked':''}>Only scanned bills</label></div>
+ ${rs.length?`<div class="sec-t">GST rate summary</div><div class="tw" style="margin-bottom:12px"><table class="t"><thead><tr><th>Side</th><th class="n">GST rate</th><th class="n">Taxable</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th><th class="n">Total</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${r.dir}</td><td class="n">${r.rate}%</td>${cells(r)}</tr>`).join('')}</tbody></table></div>`:''}
+ <div class="tw"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>Bill no.</th><th>Description</th><th>HSN</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">GST %</th><th class="n">Taxable</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th><th class="n">Amount</th></tr></thead><tbody>
+ ${rows||'<tr><td colspan="13" class="empty">No bills in this period.</td></tr>'}${rows?`<tr class="tot"><td colspan="8">Grand total (returns deducted)</td>${cells(G0)}</tr>`:''}</tbody></table></div>`},
+ after:(el,p)=>{$('#pbParty').onchange=e=>{cur.p={...cur.p,id:e.target.value};render()};$('#pbKind').onchange=e=>{cur.p={...cur.p,kind:e.target.value};render()};$('#pbScan').onchange=e=>{cur.p={...cur.p,scan:e.target.checked?1:0};render()}}};
 
 /* ---------- masters: ledgers ---------- */
 VIEWS['ledger-form']={form:true,render:p=>{const l=p.id?L(p.id):{group:p.group||'sd',opType:'Dr'};if(!l)return head('Ledger not found','');
