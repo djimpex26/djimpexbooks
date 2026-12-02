@@ -265,7 +265,7 @@ function computeInv(v,ctx){
    cgst:inter?0:r2(tax/2),sgst:inter?0:r2(tax/2),igst:inter?r2(tax):0};
   T.taxable+=o.taxable;T.cgst+=o.cgst;T.sgst+=o.sgst;T.igst+=o.igst;T.qty+=qty;return o});
  for(const k of ['taxable','cgst','sgst','igst'])T[k]=r2(T[k]);
- const raw=r2(T.taxable+T.cgst+T.sgst+T.igst); T.total=Math.round(raw); T.round=r2(T.total-raw);
+ const raw=r2(T.taxable+T.cgst+T.sgst+T.igst); T.total=(+v.billTotal&&Math.abs(+v.billTotal-raw)<1)?r2(+v.billTotal):Math.round(raw); T.round=r2(T.total-raw);
  T.inter=inter; v.tot=T;
  const E=[];const add=(l,dr,cr)=>{if(r2(dr)||r2(cr))E.push({l,dr:r2(dr),cr:r2(cr)})};
  const isSaleSide=v.type==='sales'||v.type==='creditnote';
@@ -1049,11 +1049,18 @@ async function scanBlobs(pages){const out=[];const imgs=pages.filter(p=>p.kind==
   for(let i=0;i<imgs.length;i++){const p=imgs[i];if(!p.src)await renderPage(p);if(i)pdf.addPage();const s=Math.min(pw/p.w,ph/p.h);pdf.addImage(p.src,'JPEG',(pw-p.w*s)/2,(ph-p.h*s)/2,p.w*s,p.h*s)}
   out.push({name:'scan.pdf',blob:pdf.output('blob'),type:'application/pdf'})}
  return out}
+/* Scanned bills are kept in the bill_files table (base64), readable only by app users. */
+const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
 async function storeScan(vid,blobs){if(!CLOUD.sb||!blobs.length)return[];const paths=[];
- for(const b of blobs){const path=`${CLOUD.company}/${vid}/${Date.now().toString(36)}-${b.name}`;
-  const {error}=await CLOUD.sb.storage.from('bills').upload(path,b.blob,{contentType:b.type,upsert:true});if(error)throw new Error(error.message);paths.push(path)}
+ for(const b of blobs){const path=`${vid}/${Date.now().toString(36)}-${b.name}`;
+  const {error}=await CLOUD.sb.from('bill_files').upsert({company:CLOUD.company,path,mime:b.type,name:b.name,data:await b64(b.blob)});if(error)throw new Error(error.message);paths.push(path)}
  return paths}
-async function openScanFile(path){try{const {data,error}=await CLOUD.sb.storage.from('bills').createSignedUrl(path,600);if(error)throw error;window.open(data.signedUrl,'_blank')}catch(e){toast('Could not open the scan: '+(e.message||e))}}
+async function openScanFile(path){if(!CLOUD.sb){toast('Scans open when the app is signed in to the cloud.');return}
+ const w=window.open('','_blank');
+ try{const {data,error}=await CLOUD.sb.from('bill_files').select('mime,data').eq('company',CLOUD.company).eq('path',path).maybeSingle();if(error)throw error;if(!data)throw new Error('file not found');
+  const bin=atob(data.data);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u8],{type:data.mime||'application/octet-stream'}));if(w)w.location=url;else window.open(url,'_blank');setTimeout(()=>URL.revokeObjectURL(url),600000)}
+ catch(e){if(w)w.close();toast('Could not open the scan: '+(e.message||e))}}
 const normName=s=>String(s||'').toLowerCase().replace(/^\s*m\/?s\.?\s+/,'').replace(/\b(pvt|private|ltd|limited|llp|co|company|and|the)\b/g,'').replace(/[^a-z0-9]+/g,'');
 const isPan=x=>/^[A-Z]{5}\d{4}[A-Z]$/.test(String(x||'').toUpperCase());
 const panOf=(pan,gstin)=>{pan=String(pan||'').toUpperCase().replace(/\s/g,'');if(isPan(pan))return pan;const g=String(gstin||'').toUpperCase();return isGstin(g)?g.slice(2,12):''};
@@ -1083,7 +1090,7 @@ function draftFromVoucher(v){const p=L(v.party)||{};const sale=v.type==='sales'|
   billTotal:v.scan?.billTotal||0,confidence:v.scan?.confidence||'',notes:v.scan?.notes||'',narr:v.narr||'',files:v.scan?.files||[],gmail:v.scan?.gmail||null,source:v.scan?.source||'',isBill:true}}
 function draftVoucher(d){const sale=d.type==='sales'||d.type==='creditnote';
  const lines=d.lines.filter(l=>(l.item||l.name)&&+l.qty).map(l=>({item:l.item||'',name:l.item?'':l.name,desc:l.item&&l.name&&l.name!==S.items[l.item]?.name?l.name:'',hsn:l.hsn||'',unit:l.unit||'PCS',qty:+l.qty,rate:+l.rate||0,disc:+l.disc||0,gstSel:+l.gstSel||0}));
- return computeInv({type:d.type,pos:d.pos,party:d.partyId,ledger:d.ledger||(sale?'L-sales':'L-pur'),lines},{company:S.company,items:S.items})}
+ return computeInv({type:d.type,pos:d.pos,party:d.partyId,ledger:d.ledger||(sale?'L-sales':'L-pur'),billTotal:d.billTotal||0,lines},{company:S.company,items:S.items})}
 function lineCalc(d,l){if(!(l.item||l.name)||!+l.qty)return null;const v=draftVoucher({...d,lines:[l]});return v.lines[0]||null}
 function scanCheck(d){const v=draftVoucher(d);const diff=d.billTotal?r2(v.tot.total-d.billTotal):0;const errs=[];
  if(!d.party.trim())errs.push('Party name is missing.');if(!d.billNo.trim())errs.push('Bill number is missing.');if(!v.lines.length)errs.push('No lines with a quantity.');
@@ -1096,7 +1103,7 @@ function scanDuplicate(d){const sale=d.type==='sales'||d.type==='creditnote';con
  return Object.values(S.vouchers).find(x=>x.id!==d.id&&x.type===d.type&&(sale?String(x.no).toLowerCase()===no:(String(x.supInv||'').toLowerCase()===no&&x.party===pid)))||null}
 async function saveDraft(d,blobs){const chk=scanCheck(d);const hard=chk.errs.filter(e=>!/^Total works out/.test(e));if(hard.length)throw new Error(hard.join(' '));
  const sale=d.type==='sales'||d.type==='creditnote';
- let party=d.partyId&&L(d.partyId)||findParty(d.party,d.gstin);
+ let party=d.partyId&&L(d.partyId)||findParty(d.party,d.gstin,d.pan);
  if(!party){const ex=ledgerByName(d.party);if(ex)party=ex;else{party={id:uid('L'),name:d.party.trim(),group:sale?'sd':'sc',op:0,opType:'Dr',regType:d.gstin?'Regular':'Unregistered',gstin:d.gstin||'',pan:d.pan||'',state:d.pstate||'',address:d.address||'',phone:d.phone||''};await put('ledgers',party)}}
  else if((d.gstin&&!party.gstin)||(d.pan&&!party.pan)||(d.pstate&&!party.state)){party={...party,gstin:party.gstin||d.gstin,pan:party.pan||d.pan||'',state:party.state||d.pstate,address:party.address||d.address};await put('ledgers',party)}
  d.partyId=party.id;const old=d.id?S.vouchers[d.id]:null;const vid=d.id||uid('V');
@@ -1105,7 +1112,7 @@ async function saveDraft(d,blobs){const chk=scanCheck(d);const hard=chk.errs.fil
  let no=old?.no;if(sale)no=d.billNo.trim();if(!no)no=nextNo(d.type,vdate).no;const nn=nextNo(d.type,vdate);
  const v=draftVoucher(d);
  const out={...(old||{}),...v,id:vid,type:d.type,no,date:vdate,party:party.id,pos:d.pos,ledger:v.ledger,gstin:party.gstin||'',partyState:party.state||'',
-  supInv:sale?'':d.billNo.trim(),supDate:sale?'':d.date,narr:d.narr||'',created:old?.created||Date.now(),fy:fyOf(vdate),seq:old?.seq||(no===nn.no?nn.seq:0),
+  supInv:sale?'':d.billNo.trim(),supDate:sale?'':d.date,billTotal:d.billTotal||0,narr:d.narr||'',created:old?.created||Date.now(),fy:fyOf(vdate),seq:old?.seq||(no===nn.no?nn.seq:0),
   scan:{ai:true,files,billTotal:d.billTotal||0,confidence:d.confidence||'',notes:d.notes||'',source:d.source||old?.scan?.source||'scan',gmail:d.gmail||null,at:old?.scan?.at||Date.now()}};
  computeInv(out,{company:S.company,items:S.items});await put('vouchers',out);return out}
 
@@ -1154,7 +1161,7 @@ function readReview(d){const f=$('#scf');if(!f)return d;const fd=Object.fromEntr
  return{...d,pan,type:fd.type,billNo:fd.billNo,date:fd.date,ledger:fd.ledger,party,partyId:found?.id||'',gstin,pstate:found?.state||(isGstin(gstin)?gstin.slice(0,2):d.pstate),pos:fd.pos,narr:fd.narr,lines}}
 VIEWS.scan={form:true,render:p=>{const edit=p.id&&S.vouchers[p.id];
  if(edit){if(!SCAN.edit||SCAN.edit.id!==p.id)SCAN.edit=draftFromVoucher(edit);
-  return `${head('Alter scanned bill',`${VT[edit.type].name} ${esc(edit.no)} · ${esc(lname(edit.party))}`,`<button class="btn" type="button" data-go="invoice" data-p='${esc(JSON.stringify({id:edit.id}))}'>View voucher</button><button class="btn danger" type="button" id="scDel">Delete</button>`)}<div id="scRev">${scanReviewHTML(SCAN.edit)}</div>`}
+  return `${head('Alter scanned bill',`${VT[edit.type].name} ${esc(edit.no)} · ${esc(lname(edit.party))}`,`<button class="btn" type="button" data-go="invoice" data-p='${esc(JSON.stringify({id:edit.id}))}'>View voucher</button>${CLOUD.sb?'<label class="btn" for="scAttach">Attach scan</label><input id="scAttach" type="file" accept="image/*,application/pdf" multiple hidden>':''}<button class="btn danger" type="button" id="scDel">Delete</button>`)}<div id="scRev">${scanReviewHTML(SCAN.edit)}</div>`}
  const q=SCAN.queue;const cloud=!!CLOUD.sb;
  return `<div id="scanView">${head('AI bill scan','Scan purchase and sales bills. The AI reads the party, GSTIN, bill no., HSN codes, GST rates and amounts, and posts each bill to its party ledger.',`<button class="btn" type="button" data-go="pbills">Party-wise bill report</button>`)}
  ${cloud?'':'<div class="banner"><b>Sign in to the cloud books to use AI scan.</b> Reading bills runs on your Supabase project.</div>'}
@@ -1175,9 +1182,20 @@ VIEWS.scan={form:true,render:p=>{const edit=p.id&&S.vouchers[p.id];
    <td>${x.st==='wait'?'Waiting':x.st==='read'?'Reading…':x.st==='err'?`<span class="pill red">Failed</span> <span class="muted">${esc(x.err)}</span>`:x.st==='saved'?`<span class="pill ok">Posted</span> ${esc(x.no||'')}`:c.ok?'<span class="pill ok">Tallies</span>':`<span class="pill warn">Check</span> <span class="muted">${esc(c.errs[0]||'')}</span>`}</td>
    <td>${x.st==='ready'?`<button class="btn sm" type="button" data-qrev="${i}">Review</button>`:x.st==='err'?`<button class="btn sm" type="button" data-qretry="${i}">Retry</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:''}</div>
  </div>
+ ${cloud?`<div class="card" style="margin-top:12px"><div class="sec-t" style="margin-top:0">3 · Attach scans to bills already posted</div>
+  <p class="muted" style="margin-top:0">Bills imported from the mailbox list their scan file names (for example apple-2521-p1.jpg). Choose those image files here and each one is attached to its own purchase, sale or job work entry.</p>
+  <div class="bar"><label class="btn" for="scMatch">Choose scan files</label><input id="scMatch" type="file" accept="image/*,application/pdf" multiple hidden><span class="hint" id="scMatchMsg"></span></div></div>`:''}
  <div id="scRev">${SCAN.cur?scanReviewHTML(SCAN.cur):''}</div></div>`},
  after:(el,p)=>{refreshLists();
   const rerender=()=>{const y=window.scrollY;render();window.scrollTo(0,y)};
+  const up=async(path,f)=>{const {error}=await CLOUD.sb.from('bill_files').upsert({company:CLOUD.company,path,mime:f.type||'image/jpeg',name:f.name,data:await b64(f)});if(error)throw new Error(error.message)};
+  $('#scMatch')&&($('#scMatch').onchange=async e=>{const files=[...e.target.files];e.target.value='';const msg=$('#scMatchMsg');let ok=0,miss=[];
+   const want={};for(const v of Object.values(S.vouchers))for(const pth of v.scan?.files||[])want[pth.split('/').pop().toLowerCase()]=pth;
+   for(const f of files){const pth=want[f.name.toLowerCase()];if(!pth){miss.push(f.name);continue}msg.textContent=`Attaching ${ok+1} of ${files.length}…`;try{await up(pth,f);ok++}catch(er){miss.push(f.name+' ('+er.message+')')}}
+   msg.textContent=`Attached ${ok} scan${ok===1?'':'s'}.`+(miss.length?` Not matched: ${miss.slice(0,5).join(', ')}${miss.length>5?' and '+(miss.length-5)+' more':''}.`:'');toast(msg.textContent)});
+  $('#scAttach')&&($('#scAttach').onchange=async e=>{const v=S.vouchers[p.id];const files=[...e.target.files];e.target.value='';if(!v||!files.length)return;
+   try{const paths=[];for(const f of files){const pth=`${v.id}/${Date.now().toString(36)}-${f.name.replace(/[^\w.-]+/g,'_')}`;await up(pth,f);paths.push(pth)}
+    await put('vouchers',{...v,scan:{...(v.scan||{}),files:[...(v.scan?.files||[]),...paths]}});SCAN.edit=null;toast(`Attached ${paths.length} scan${paths.length===1?'':'s'}`);rerender()}catch(er){toast('Could not attach: '+er.message)}});
   const bindReview=(get,set,onSave)=>{const box=$('#scRev');if(!$('#scf'))return;
    const redraw=()=>{set(readReview(get()));const a=document.activeElement;const nm=a?.name,ti=a?.closest('tr')?.dataset.i;box.innerHTML=scanReviewHTML(get());bindReview(get,set,onSave);
     const back=ti!==undefined?$(`#sclines tr[data-i="${ti}"] [name=${nm}]`):nm?$(`#scf [name=${nm}]`):null;if(back){back.focus();try{const L=back.value.length;back.setSelectionRange&&back.setSelectionRange(L,L)}catch(e){}}};

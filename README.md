@@ -41,7 +41,7 @@ Lines of a scanned bill do not need a stock item: they keep the bill's own descr
 
 To switch AI scan on, once:
 
-1. Run `supabase/schema.sql` again (it adds the private `bills` storage bucket).
+1. Run `supabase/schema.sql` again (it adds the private `bill_files` table that keeps the scans).
 2. Deploy the reader: `supabase functions deploy scan-bill` (code in `supabase/functions/scan-bill`).
 3. In Supabase, **Edge Functions → Secrets**, add `ANTHROPIC_API_KEY` with a key from console.anthropic.com.
 

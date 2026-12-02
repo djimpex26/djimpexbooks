@@ -64,17 +64,23 @@ exception when duplicate_object then null; end $$;
 -- select id, 'owner' from auth.users where email = 'owner@example.com'
 -- on conflict (user_id) do nothing;
 
--- AI bill scan: private storage for scanned bills (PDF/photos), readable only by app users.
-insert into storage.buckets (id, name, public, file_size_limit)
-values ('bills', 'bills', false, 20971520)
-on conflict (id) do nothing;
-
-drop policy if exists "members read bills"   on storage.objects;
-drop policy if exists "members add bills"    on storage.objects;
-drop policy if exists "members update bills" on storage.objects;
-create policy "members read bills"   on storage.objects for select to authenticated using (bucket_id = 'bills' and public.is_app_user());
-create policy "members add bills"    on storage.objects for insert to authenticated with check (bucket_id = 'bills' and public.is_app_user());
-create policy "members update bills" on storage.objects for update to authenticated using (bucket_id = 'bills' and public.is_app_user());
+-- AI bill scan: scanned bills (PDF/photos, base64), readable only by app users.
+create table if not exists public.bill_files (
+  company    text not null default 'main',
+  path       text not null,
+  name       text,
+  mime       text not null default 'application/pdf',
+  data       text not null,
+  created_at timestamptz not null default now(),
+  primary key (company, path)
+);
+alter table public.bill_files enable row level security;
+drop policy if exists "members read bill files" on public.bill_files;
+drop policy if exists "members add bill files"  on public.bill_files;
+drop policy if exists "members edit bill files" on public.bill_files;
+create policy "members read bill files" on public.bill_files for select to authenticated using (public.is_app_user());
+create policy "members add bill files"  on public.bill_files for insert to authenticated with check (public.is_app_user());
+create policy "members edit bill files" on public.bill_files for update to authenticated using (public.is_app_user()) with check (public.is_app_user());
 
 -- The AI reading runs in the Edge Function supabase/functions/scan-bill. Deploy it and add the
 -- ANTHROPIC_API_KEY secret (Supabase > Edge Functions > Secrets) to switch AI scan on.
