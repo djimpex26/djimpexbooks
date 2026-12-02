@@ -143,6 +143,10 @@ summary .acc-row span:first-of-type{flex:1}
 .mx-cell-stk{display:block;font-size:10.5px;color:var(--muted);text-align:right}
 .chk{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;background:var(--panel2);font-size:12px;cursor:pointer}
 .chk input{margin:0}
+.lbl{box-sizing:border-box;padding:1.2mm;overflow:hidden;text-align:center;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;line-height:1.12;display:flex;flex-direction:column;justify-content:center}
+.lbl div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.paper.rcpt{padding:12px 10px;font-size:11px}.paper.rcpt table{width:100%}.paper.rcpt td,.paper.rcpt th{border:0;padding:1px 2px}.paper.rcpt .rl{border-top:1px dashed #444;margin:5px 0}.paper.rcpt h2{font-size:14px;margin:4px 0}.paper.rcpt .c{text-align:center}
+.paper.a5{width:560px;font-size:10px;padding:18px 20px}
 .errlist{max-height:180px;overflow:auto;font-size:12.5px;color:var(--bad);margin:6px 0;padding-left:18px}
 @media print{body *{visibility:hidden!important}#paper,#paper *{visibility:visible!important}#paper{position:absolute;left:0;top:0;box-shadow:none;width:100%}body::before{display:none}}
 /* invoice paper */
@@ -479,13 +483,13 @@ function nextNo(type,date){
 /* ---------- navigation ---------- */
 const MENU=[
  {sec:'Gateway',items:[['D','Dashboard','home']]},
- {sec:'Masters',items:[['C','Create ledger','ledger-form'],['I','Create stock item','item-form'],['Z','Styles (size × colour)','variants'],['A','Ledgers','ledgers'],['M','Stock items','items'],['H','Chart of accounts','coa']]},
+ {sec:'Masters',items:[['C','Create ledger','ledger-form'],['I','Create stock item','item-form'],['Z','Styles (size × colour)','variants'],['A','Ledgers','ledgers'],['M','Stock items','items'],['6','Create items in bulk','bulk-items'],['H','Chart of accounts','coa']]},
  {sec:'Transactions',items:[['V','Vouchers','vch-types'],['K','Day book','daybook']]},
  {sec:'Banking & GST',items:[['N','Bank reconciliation','brs'],['G','GSTR-1','gstr1'],['3','GSTR-3B','gstr3b']]},
  {sec:'Accounts reports',items:[['B','Balance sheet','bs'],['P','Profit & loss','pl'],['T','Trial balance','tb'],['L','Ledger statement','lstmt'],['O','Outstandings','outstanding'],['R','Sales register','sreg'],['E','Purchase register','preg']]},
- {sec:'Inventory reports',items:[['S','Stock summary','stock'],['X','Parameter matrix','matrix'],['Q','Reorder alerts','reorder'],['W','Godown & batch','godown']]},
+ {sec:'Inventory reports',items:[['S','Stock summary','stock'],['X','Parameter matrix','matrix'],['Q','Reorder alerts','reorder'],['W','Godown & batch','godown'],['5','Barcode labels','labels'],['7','Custom reports','reports']]},
  {sec:'Manufacturing',items:[['F','Fabrics (kg)','fabrics'],['1','Production entry','prod'],['2','Production report','prodreg'],['4','Fabric calculator','fabcalc']]},
- {sec:'Company',items:[['Y','Company & GST setup','company'],['J','Settings (F12)','settings'],['U','Import, export & backup','backup']]}
+ {sec:'Company',items:[['Y','Company & GST setup','company'],['J','Settings (F12)','settings'],['8','Hardware & barcodes','hardware'],['U','Import, export & backup','backup']]}
 ];
 let cur={view:'home',p:{}};const hist=[];
 const P={from:'',to:''};
@@ -553,13 +557,17 @@ function refreshLists(){
  dl('dl-parties',ledgersIn('sd','sc','cash','bank','bod').map(l=>`<option value="${esc(l.name)}">${esc(G[l.group]?.name)}</option>`).join(''));
  dl('dl-cashbank',ledgersIn('cash','bank','bod').map(l=>`<option value="${esc(l.name)}"></option>`).join(''));
  {const names=new Set(Object.values(S.items).map(i=>i.name.toLowerCase()));const sty={};for(const i of Object.values(S.items))if(i.style&&!names.has(i.style.toLowerCase()))(sty[i.style]=sty[i.style]||[]).push(i);
- dl('dl-items',Object.values(S.items).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.name)}">Stock ${inr(stk[i.id]?.qty||0,0)} ${esc(i.unit||'PCS')}</option>`).join('')+Object.entries(sty).sort().map(([k,a])=>`<option value="${esc(k)}">Style · ${a.length} sizes/colours</option>`).join(''))}
+ dl('dl-items',Object.values(S.items).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.name)}">Stock ${inr(stk[i.id]?.qty||0,0)} ${esc(i.unit||'PCS')}${i.code?' · '+esc(i.code):''}</option>`).join('')+Object.entries(sty).sort().map(([k,a])=>`<option value="${esc(k)}">Style · ${a.length} sizes/colours</option>`).join(''))}
  dl('dl-cat',[...new Set([...LIST('category'),...Object.values(S.items).map(i=>i.category).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-fabric',[...new Set([...LIST('fabric'),...Object.values(S.items).map(i=>i.fabric).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-colour',[...new Set([...LIST('colour'),...Object.values(S.items).map(i=>i.colour).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-size',[...new Set([...LIST('size'),...Object.values(S.items).map(i=>i.size).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-fabitems',fabricsAll().map(f=>`<option value="${esc(f.name)}">${kg3(stk[f.id]?.qty||0)} kg in stock</option>`).join(''));
  dl('dl-hsn',HSN.map(([c,d])=>`<option value="${c}">${esc(d)}</option>`).join(''));
+ dl('dl-gst',GST_OPTS.map(g=>`<option value="${g}">${g==='Auto'?`By price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join(''));dl('dl-gstn',GST_OPTS.slice(1).map(g=>`<option value="${g}">${g}%</option>`).join(''));
+ for(const k of ['gender','ageGroup','season','unit'])dl('dl-'+k,[...new Set([...LIST(k),...Object.values(S.items).map(i=>i[k]).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ dl('dl-mode',[...new Set([...LIST('mode'),...Object.values(S.vouchers).map(v=>v.mode).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
+ dl('dl-regType',[...new Set([...LIST('regType'),...Object.values(S.ledgers).map(l=>l.regType).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join(''));
  dl('dl-godown',godowns().map(g=>`<option value="${esc(g)}">`).join(''));
  dl('dl-styles',[...new Set(Object.values(S.items).map(i=>i.style).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join(''));
  for(const c of customParams())dl('dl-'+c.key,[...new Set([...LIST(c.key),...Object.values(S.items).map(i=>i[c.key]).filter(Boolean)])].map(v=>`<option value="${esc(v)}">`).join(''));
@@ -570,9 +578,14 @@ const FABRICS=['Cotton','Cotton Lycra','Cotton Terry','French Terry','Fleece','H
 const COLOURS=['Black','Navy','Grey Melange','White','Red','Tomato','Olive','Mustard','Pink','Peach','Lavender','Sky Blue','Royal Blue','Maroon','Bottle Green','Beige'];
 const SIZES_AGE=['1-2Y','2-3Y','3-4Y','4-5Y','5-6Y','6-7Y','7-8Y','8-9Y','9-10Y','10-11Y','11-12Y','12-13Y','13-14Y','14-15Y','15-16Y'];
 const SIZES_NUM=Array.from({length:14},(_,i)=>String(14+i*2));
-const LIST_DEF={category:()=>CATS,size:()=>[...SIZES_AGE,...SIZES_NUM],colour:()=>COLOURS,fabric:()=>FABRICS};
+const LIST_DEF={category:()=>CATS,size:()=>[...SIZES_AGE,...SIZES_NUM],colour:()=>COLOURS,fabric:()=>FABRICS,gender:()=>['Boys','Girls','Unisex'],ageGroup:()=>AGE_GROUPS,season:()=>['All season','Summer','Winter','Festive'],unit:()=>['PCS','SET','DOZ','BOX','KG','MTR'],mode:()=>['Cash','Cheque','NEFT','RTGS','IMPS','UPI','Card'],regType:()=>['Regular','Composition','Unregistered','Consumer']};
 function LIST(k){const l=S.company?.lists?.[k];return Array.isArray(l)?l:(LIST_DEF[k]?LIST_DEF[k]():[])}
-function listKeys(){return [['category','Categories'],['size','Sizes (in this order)'],['colour','Colours'],['fabric','Fabrics'],...customParams().map(c=>[c.key,c.label])]}
+function listKeys(){return [['category','Categories'],['size','Sizes (in this order)'],['colour','Colours'],['fabric','Fabrics'],['gender','For (boys, girls…)'],['ageGroup','Age groups'],['season','Seasons'],['unit','Units'],...customParams().map(c=>[c.key,c.label]),['mode','Payment modes'],['regType','GST registration types']]}
+/* Every value list is a box you can type in: GST rates accept Auto or any number. */
+const GST_OPTS=['Auto','0','3','5','12','18','28'];
+function normGst(x){const s=String(x??'').trim().toLowerCase().replace(/%/g,'').trim();if(!s||s[0]==='a')return'auto';const n=+s;return isFinite(n)&&n>=0&&n<=100?String(n):null}
+const gstShow=g=>(g===undefined||g===null||g===''||g==='auto')?'Auto':String(g);
+const gstBox=(id,name,val,extra='')=>`<input id="${id}" name="${name}" list="dl-gst" autocomplete="off" value="${esc(gstShow(val))}" ${extra}>`;
 async function rememberValues(objs){if(!S.company)return;const lists={...(S.company.lists||{})};let ch=false;
  for(const [k] of listKeys()){const cur=LIST(k);const add=[];for(const o of objs){const v=String(o?.[k]??'').trim();const has=x=>String(x).toLowerCase()===v.toLowerCase();if(v&&!cur.some(has)&&!add.some(has))add.push(v)}if(add.length){lists[k]=[...cur,...add];ch=true}}
  if(ch)await put('company',{...S.company,lists})}
@@ -590,7 +603,7 @@ VIEWS.setup={render:()=>`<div style="max-width:760px">${head('Set up your compan
 <form class="card" id="setupF" data-enter><div class="form">${companyFields({name:'D J IMPEX',brand:'Urban Tomato',invPrefix:'UT'})}</div>
 <div class="bar"><button class="btn pri" type="submit">Create company</button><span class="hint">This also creates the standard ledgers: Cash, Capital, Sales, Purchase, GST input and output, Round Off and common expenses.</span></div></form></div>`,
  after:el=>{$('#setupF').onsubmit=async e=>{e.preventDefault();const c=readCompany(e.target);await put('company',c);for(const l of defaultLedgers())await put('ledgers',l);toast('Company created');render()}}};
-function invParamOptions(){return [...PARAMSf(),['batch','Batch / lot'],['mrp','MRP'],['code','SKU / barcode'],['godown','Godown']]}
+function invParamOptions(){return [...PARAMSf(),['batch','Batch / lot'],['mrp','MRP'],['code','BCN / barcode'],['godown','Godown']]}
 function invParamList(){const sel=S.company?.invParams||['category','size','colour','batch'];const all=invParamOptions();return sel.map(k=>all.find(x=>x[0]===k)).filter(Boolean)}
 function companyFields(c){return `
 <div class="f w2"><label for="c_name">Company name</label><input id="c_name" name="name" required value="${esc(c.name)}"></div>
@@ -667,10 +680,10 @@ VIEWS.vch={form:true,render:p=>{
  const type=p.type||'sales',t=VT[type];const v=p.id?S.vouchers[p.id]:null;
  if(p.id&&!v)return head('Voucher not found','It may have been deleted.');
  if(t.prod)return VIEWS.prod.render(p);
- return t.inv?invForm(type,v):accForm(type,v)},
+ return t.inv?invForm(type,v||(p.draft?{lines:p.draft,_draft:1}:null)):accForm(type,v)},
  after:(el,p)=>{refreshLists();const type=p.type||'sales';if(VT[type].prod)return VIEWS.prod.after(el,p);VT[type].inv?invAfter(type,p.id?S.vouchers[p.id]:null):accAfter(type,p.id?S.vouchers[p.id]:null);const f=$('main form input,main form select');f&&f.focus()}};
 
-function invForm(type,v){
+function invForm(type,v){const draft=v&&v._draft?v.lines:null;if(draft)v=null;
  const t=VT[type];const d=v?.date||todayISO();const nn=v?{no:v.no}:nextNo(type,d);
  const isSale=type==='sales'||type==='creditnote';
  const mains=ledgersIn(isSale?'sales':'pur');const mainSel=v?.ledger||(isSale?'L-sales':'L-pur');
@@ -689,7 +702,7 @@ function invForm(type,v){
 </div>
 <div class="sec-t">Items</div>
 <div class="tw"><table class="t lines"><thead><tr><th>Item <span class="muted" style="font-weight:400">type a style no. to open its colour × size grid</span></th><th ${billCfg().godown?'':'hidden'}>Godown</th><th ${billCfg().batch?'':'hidden'}>Batch / lot</th><th class="n">Qty</th><th class="n">Rate</th><th class="n" ${billCfg().disc?'':'hidden'}>Disc %</th><th>GST %</th><th class="n">Taxable</th><th class="n">Tax</th><th class="n">Amount</th><th></th></tr></thead>
-<tbody id="lines">${entryRows(v?.lines)}</tbody></table></div>
+<tbody id="lines">${entryRows(draft||v?.lines)}</tbody></table></div>
 <div class="bar"><button class="btn sm" type="button" data-addrow>Add item row</button><span class="hint">Enter moves to the next box. Enter on the last box adds a row. ${gstRuleText()}</span></div>
 <div class="totals" id="vtot"></div>
 ${type==='sales'?`<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Dispatch details (transport, e-way bill)</summary><div class="form" style="margin-top:8px">
@@ -708,7 +721,7 @@ function lineRow(l={}){const it=S.items[l.item];const bc=billCfg();
  <td><input class="cell num" name="qty" inputmode="decimal" value="${l.qty??''}" style="width:70px"></td>
  <td><input class="cell num" name="rate" inputmode="decimal" value="${l.rate??''}" style="width:90px"></td>
  <td ${bc.disc?'':'hidden'}><input class="cell num" name="disc" inputmode="decimal" value="${l.disc||''}" style="width:60px"></td>
- <td><select class="cell" name="gstSel" data-lastcell="1" style="min-width:78px">${['auto','0','5','12','18','28'].map(g=>`<option value="${g}" ${String(l.gstSel??'auto')===g?'selected':''}>${g==='auto'?'Auto':g+'%'}</option>`).join('')}</select></td>
+ <td><input class="cell" name="gstSel" list="dl-gst" autocomplete="off" data-lastcell="1" style="width:78px" value="${esc(gstShow(l.gstSel))}" aria-label="GST %"></td>
  <td class="c" data-c="taxable"></td><td class="c" data-c="tax"></td><td class="c" data-c="amt"></td><td><button class="btn sm" type="button" data-delrow aria-label="Remove row">×</button></td></tr>`}
 function blockRow(b){const t=styleFamily(b.style)[0]||{};const bc=billCfg();const by={};
  for(const l of b.lines){const it=S.items[l.item]||{};const c=it.colour||'—';(by[c]=by[c]||[]).push(`${it.size||'?'} × ${inr(l.qty,0)}`)}
@@ -730,8 +743,8 @@ function entryRows(lines){const gs=groupLines((lines||[]).filter(l=>l.item));ret
 function styleFamily(name){const n=String(name||'').trim().toLowerCase();return n?Object.values(S.items).filter(i=>(i.style||'').toLowerCase()===n):[]}
 function rowLines(tr){
  if(tr.dataset.blk){const b=JSON.parse(tr.dataset.blk);return b.lines.map((l,i)=>({item:l.item,qty:+l.qty||0,rate:+l.rate||0,disc:+b.disc||0,godown:b.godown||godowns()[0],batch:l.batch||'',gstSel:b.gstSel||'auto',desc:i===0?(b.desc||''):'',_blk:1}))}
- const g=n=>$(`[name=${n}]`,tr)?.value||'';const nm=g('item').trim();const it=itemByName(nm);
- return [{item:it?.id||'',_name:nm,desc:g('desc').trim(),godown:g('godown'),batch:g('batch'),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:g('gstSel')}]}
+ const g=n=>$(`[name=${n}]`,tr)?.value||'';const nm=g('item').trim();const it=itemByName(nm)||itemByCode(nm);
+ const gs=normGst(g('gstSel'));return [{item:it?.id||'',_name:nm,desc:g('desc').trim(),godown:g('godown'),batch:g('batch'),qty:+g('qty')||0,rate:+g('rate')||0,disc:+g('disc')||0,gstSel:gs??'auto',_gstBad:gs===null}]}
 
 /* One window for a style: colours are rows, sizes are columns, with size-wise MRP and rates.
    mode 'bill' enters quantities for a bill; mode 'master' creates or edits the style. */
@@ -750,9 +763,9 @@ function styleWindow(o,onDone){
  <h3>${isNew?(style?'New style '+esc(style):'New style'):'Style '+esc(style)}${bill?' · enter quantities':''}</h3>
  <details id="swDet" ${isNew?'open':''}><summary class="muted" style="cursor:pointer">Style details${isNew?'':': '+esc([tpl.category,tpl.gender,tpl.fabric].filter(Boolean).join(' · '))}</summary><div class="form" style="margin-top:8px">
   ${fld('style','Style code',style,isNew?'required':'readonly')}${fld('category','Product / category',tpl.category,'list="dl-cat"')}
-  <div class="f"><label for="sw_gender">For</label><select id="sw_gender" name="gender">${['Boys','Girls','Unisex'].map(x=>`<option ${tpl.gender===x?'selected':''}>${x}</option>`).join('')}</select></div>
+  ${fld('gender','For',tpl.gender||'Boys','list="dl-gender" autocomplete="off"')}
   ${fld('fabric','Fabric',tpl.fabric,'list="dl-fabric"')}${fld('hsn','HSN code',tpl.hsn,'list="dl-hsn"')}
-  <div class="f"><label for="sw_gst">GST rate</label><select id="sw_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${gs===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
+  <div class="f"><label for="sw_gst">GST rate</label>${gstBox('sw_gst','gst',gs)}</div>
   ${customParams().map(c=>fld(c.key,esc(c.label),tpl[c.key],`list="dl-${c.key}"`)).join('')}</div></details>
  <details id="swPick" ${isNew||!bill?'open':''} style="margin-top:8px"><summary class="muted" style="cursor:pointer">Sizes and colours of this style</summary>
   <div class="hint" style="margin:6px 0 4px">Sizes</div><div class="chips" id="swSizes"></div>
@@ -802,6 +815,7 @@ function styleWindow(o,onDone){
   if(itemByName(code)&&!styleFamily(code).length){msg('A single item already has this name. Use another style code.');return}
   style=code;
   if(!st.sizes.length||!st.colours.length){msg('Pick at least one size and one colour.');return}
+  if(normGst(d.gst)===null){msg('GST rate must be Auto or a number such as 5.');return}d.gst=normGst(d.gst);
   const num=x=>x===''||x==null?'':+x;
   const want=[];for(const c of st.colours)for(const z of st.sizes){const k=c+'|'+z;if(bill?(+st.qty[k]>0):true)want.push([c,z,k])}
   if(!want.length){msg('Type the pieces in at least one box.');return}
@@ -817,7 +831,8 @@ function styleWindow(o,onDone){
    const it={id:uid('I'),name,style:code,colour:c,size:z,ageGroup:ageFromSize(z),unit:tpl.unit||'PCS',season:tpl.season||'All season',code:'',reorder:tpl.reorder??'',...det,
     mrp:num(st.mrp[z]),saleRate:bill?(sale?num(st.rate[z]):''):num(st.rate[z]),purRate:bill?(sale?'':num(st.rate[z])):num(st.prate[z]),fabG:bill?(styleFamily(code).find(i=>i.size===z&&+i.fabG>0)?.fabG??''):num(st.gram[z])};
    if(!bill){const oq=num(st.qty[c+'|'+z]);if(oq){it.opQty=oq;it.opRate=num(st.prate[z]);it.opGodown=godowns()[0];it.opBatch=''}}
-   await put('items',it);made.push(it)}
+   made.push(it)}
+  await giveBCNs(made);for(const it of made)await put('items',it);
   await rememberValues([...made,{...det,size:st.sizes[0],colour:st.colours[0]}]);refreshLists();
   if(!bill){root.innerHTML='';toast(made.length?`Style ${code} saved · ${made.length} new size/colour items`:`Style ${code} saved`);onDone&&onDone(code);return}
   const s2=stockAt('9999-12-31');const bt=($('#swBatch')?.value||'').trim();
@@ -837,15 +852,16 @@ function quickItem(pre,onSaved){const root=$('#modalRoot');const t=pre.template|
  <div class="f w2"><label for="q_name">Item name</label><input id="q_name" name="name" required value="${esc(pre.name||'')}"></div>
  ${fld('q_cat','category','Category',t.category,'list="dl-cat"')}
  ${fld('q_hsn','hsn','HSN code',t.hsn,'list="dl-hsn"')}
- <div class="f"><label for="q_gst">GST rate</label><select id="q_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${gs===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
+ <div class="f"><label for="q_gst">GST rate</label>${gstBox('q_gst','gst',gs)}</div>
  ${fld('q_pr','purRate','Purchase rate',pre.purRate,'inputmode="decimal"')}${fld('q_sr','saleRate','Selling rate',pre.saleRate,'inputmode="decimal"')}${fld('q_mrp','mrp','MRP','','inputmode="decimal"')}
  </div><div class="bar" style="justify-content:flex-end"><span class="hint" id="qiErr" style="margin-right:auto"></span><button class="btn" type="button" id="qiNo">Cancel</button><button class="btn pri" type="submit">Create item</button></div></form></div></div>`;
  const f=$('#qif');$('#qiNo').onclick=()=>root.innerHTML='';
  f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));for(const k in d)d[k]=String(d[k]).trim();
   if(itemByName(d.name)||styleFamily(d.name).length){$('#qiErr').textContent='An item or style with this name already exists.';return}
   for(const k of ['purRate','saleRate','mrp'])d[k]=d[k]===''?'':+d[k];
+  if(normGst(d.gst)===null){$('#qiErr').textContent='GST rate must be Auto or a number such as 5.';return}d.gst=normGst(d.gst);
   const it={unit:'PCS',season:'All season',gender:'Unisex',...d,code:'',id:uid('I')};
-  await put('items',it);await rememberValues([it]);refreshLists();root.innerHTML='';toast('Item created: '+it.name);onSaved(it)};
+  await giveBCNs([it]);await put('items',it);await rememberValues([it]);refreshLists();root.innerHTML='';toast('Item created: '+it.name);onSaved(it)};
  $('#q_name').focus()}
 function readInv(type,f){
  const fd=Object.fromEntries(new FormData(f));const party=ledgerByName(fd.party);
@@ -873,8 +889,15 @@ function invAfter(type,v){
  const fillRef=p=>{const sel=$('#v_ref');if(!sel)return;const bills=billsFor(p.id,type==='creditnote'?'r':'p');sel.innerHTML='<option value="">Not linked</option>'+bills.map(b=>`<option value="${b.id}" ${v?.refBill===b.id?'selected':''}>${esc(b.no)} · ${fmtD(b.date)} · ₹${inr(b.amt)}</option>`).join('')};
  $('#v_party').addEventListener('change',partyChange);$('#v_party').addEventListener('input',()=>{if(ledgerByName($('#v_party').value))partyChange()});
  f.addEventListener('input',e=>{if(e.target.name==='item'&&e.target.closest('tr[data-row]')){const tr=e.target.closest('tr');const it=itemByName(e.target.value);
-   if(it){const r=$('[name=rate]',tr);if(!r.value||r.dataset.auto){r.value=isSale?(it.saleRate||''):(it.purRate||'');r.dataset.auto='1'}$('[name=gstSel]',tr).value=(it.gst===undefined||it.gst===''||it.gst==='auto')?'auto':String(it.gst);const bi=$('[name=batch]',tr);bi.setAttribute('list','dlb-'+it.id);if(VT[type].dir<0&&!bi.value){const bt=stockAt('9999-12-31')[it.id]?.bt||{};const first=Object.entries(bt).find(([b,q])=>b&&q>0);if(first)bi.value=first[0]}}}
+   if(it){const r=$('[name=rate]',tr);if(!r.value||r.dataset.auto){r.value=isSale?(it.saleRate||''):(it.purRate||'');r.dataset.auto='1'}$('[name=gstSel]',tr).value=gstShow(it.gst);const bi=$('[name=batch]',tr);bi.setAttribute('list','dlb-'+it.id);if(VT[type].dir<0&&!bi.value){const bt=stockAt('9999-12-31')[it.id]?.bt||{};const first=Object.entries(bt).find(([b,q])=>b&&q>0);if(first)bi.value=first[0]}}}
   if(e.target.name==='rate')delete e.target.dataset.auto;recalc()});
+ /* Barcode scanner: a BCN typed or scanned into the item box picks that item. */
+ f.addEventListener('change',e=>{if(e.target.name!=='item'||!e.target.closest('tr[data-row]'))return;const raw=e.target.value.trim();if(!raw||itemByName(raw))return;const it=itemByCode(raw);if(!it)return;
+  const tr=e.target.closest('tr');const hw=hwCfg();
+  if(hw.scanAuto&&hw.scanMerge){const same=$$('#lines tr[data-row]').find(r=>r!==tr&&!r.dataset.blk&&itemByName($('[name=item]',r).value)?.id===it.id);
+   if(same){const q=$('[name=qty]',same);q.value=(+q.value||0)+1;e.target.value='';e.stopImmediatePropagation();formDirty=true;recalc();setTimeout(()=>e.target.focus(),0);return}}
+  e.target.value=it.name;e.target.dispatchEvent(new Event('input',{bubbles:true}));
+  if(hw.scanAuto){const q=$('[name=qty]',tr);if(!q.value)q.value=1;e.stopImmediatePropagation();ensureBlank();formDirty=true;recalc();setTimeout(()=>{const rows=$$('#lines tr[data-row]');$('[name=item]',rows[rows.length-1]).focus()},0)}},true);
  f.addEventListener('change',e=>{if(e.target.name==='item'&&e.target.closest('tr[data-row]')){const tr=e.target.closest('tr');const nm=e.target.value.trim();if(nm&&!itemByName(nm)){const fam=styleFamily(nm);if(fam.length){openBlk(tr,{style:fam[0].style,godown:$('[name=godown]',tr)?.value,desc:$('[name=desc]',tr)?.value||''});return}}}recalc()});
  f.addEventListener('click',e=>{const tr=e.target.closest('tr[data-row]');
   if(e.target.closest('[data-openstyle]')){const nm=$('[name=item]',tr).value.trim();openBlk(tr,{style:styleFamily(nm)[0]?.style||nm});return}
@@ -889,6 +912,7 @@ function invAfter(type,v){
   if(!party){err.textContent='Choose a party ledger that exists.';$('#v_party').focus();return}
   const bad=lines.find(l=>l._name&&!l.item);if(bad){err.textContent=`“${bad._name}” is not a style or item yet. Press New style or Single item under it.`;return}
   if(!lines.some(l=>l.item&&l.qty>0)){err.textContent='Add at least one item with a quantity.';return}
+  if(lines.some(l=>l._gstBad)){err.textContent='A GST % box has a value that is not a number. Type Auto or a rate such as 5.';return}
   const dup=Object.values(S.vouchers).find(x=>x.type===type&&x.no===fd.no.trim()&&x.id!==v?.id);if(dup){err.textContent='This number is already used. Change it.';return}
   const nn=nextNo(type,fd.date);
   const out={...(v||{}),id:v?.id||uid('V'),type,no:fd.no.trim(),date:fd.date,party:party.id,pos:fd.pos,ledger:fd.ledger,gstin:party.gstin||'',partyState:party.state||'',
@@ -909,7 +933,7 @@ function accForm(type,v){
  <div class="f"><label for="v_no">Voucher no.</label><input id="v_no" name="no" value="${esc(nn.no)}" required></div>
  <div class="f"><label for="v_date">Date</label><input id="v_date" name="date" type="date" value="${d}" required></div>
  ${acLbl?`<div class="f w2"><label for="v_acc">${acLbl}</label><input id="v_acc" name="account" list="dl-cashbank" autocomplete="off" required value="${esc(v?lname(v.account):(type==='contra'?'Cash':''))}"><span class="hint" id="accInfo"></span></div>`:''}
- ${type!=='journal'?`<div class="f"><label for="v_mode">Mode</label><select id="v_mode" name="mode">${['Cash','Cheque','NEFT','RTGS','IMPS','UPI','Card'].map(m=>`<option ${v?.mode===m?'selected':''}>${m}</option>`).join('')}</select></div>
+ ${type!=='journal'?`<div class="f"><label for="v_mode">Mode</label><input id="v_mode" name="mode" list="dl-mode" autocomplete="off" value="${esc(v?.mode||'Cash')}"></div>
  <div class="f"><label for="v_ins">Cheque / UTR no.</label><input id="v_ins" name="instNo" value="${esc(v?.instNo)}"></div>
  <div class="f"><label for="v_insd">Instrument date</label><input id="v_insd" name="instDate" type="date" value="${esc(v?.instDate||'')}"></div>`:''}
 </div>
@@ -955,14 +979,30 @@ function accAfter(type,v){
 }
 
 /* ---------- invoice ---------- */
-VIEWS.invoice={render:p=>{const v=S.vouchers[p.id];if(!v)return head('Invoice not found','');
- return `${head(`${VT[v.type].name} ${v.no}`,`${esc(lname(v.party))} · ${fmtD(v.date)} · ₹${inr(v.tot.total)}`,`${canPrint()?'<button class="btn" type="button" onclick="window.print()">Print</button>':''}<button class="btn pri" type="button" id="pdfBtn">${canPrint()?'Download PDF':'Download / print PDF'}</button><button class="btn" type="button" id="htmlBtn">Download HTML</button><button class="btn" type="button" data-go="vch" data-p='${esc(JSON.stringify({type:v.type,id:v.id}))}'>Alter</button>`)}
- <div class="paper-wrap"><div class="paper" id="paper">${invoiceHTML(v)}</div></div>`},
- after:(el,p)=>{const v=S.vouchers[p.id];if(!v)return;const fn=(v.no||'invoice').replace(/[^\w-]+/g,'_');
+const BILL_PAPERS=[['a4','A4'],['a5','A5'],['t80','80 mm receipt'],['t58','58 mm receipt']];
+const billPaper=p=>BILL_PAPERS.some(x=>x[0]===p.paper)?p.paper:(BILL_PAPERS.some(x=>x[0]===hwCfg().bill)?hwCfg().bill:'a4');
+function paperHTML(v,pp){const t=pp[0]==='t';const w=pp==='t58'?208:288;
+ return `<div class="paper ${pp==='a5'?'a5':''} ${t?'rcpt':''}" id="paper" ${t?`style="width:${w}px"`:''}><style>@page{${pp==='a4'?'size:A4;margin:8mm':pp==='a5'?'size:A5;margin:6mm':'margin:0'}}</style>${t?receiptHTML(v):invoiceHTML(v)}</div>`}
+/* Short bill for 80 mm and 58 mm thermal printers. */
+function receiptHTML(v){const co=S.company||{};const T=v.tot;const p=L(v.party)||{};const title={sales:'TAX INVOICE',creditnote:'CREDIT NOTE',debitnote:'DEBIT NOTE',purchase:'PURCHASE'}[v.type]||'';
+ const gs={};for(const l of v.lines){const g=gs[l.gst]||(gs[l.gst]={taxable:0,tax:0});g.taxable+=l.taxable;g.tax+=l.cgst+l.sgst+l.igst}
+ return `<div class="c"><b style="font-size:14px">${esc(co.name)}</b>${co.brand?`<br>${esc(co.brand)}`:''}${co.address?`<br>${esc(co.address)}`:''}${co.phone?`<br>Ph ${esc(co.phone)}`:''}${co.gstin?`<br>GSTIN ${esc(co.gstin)}`:''}</div>
+ <h2 class="c">${title}</h2><table><tr><td>No. <b>${esc(v.no)}</b></td><td style="text-align:right">${fmtD(v.date)}</td></tr><tr><td colspan="2">${esc(p.name||'')}${v.gstin?' · '+esc(v.gstin):''}</td></tr></table><div class="rl"></div>
+ <table><thead><tr><th style="text-align:left">Item</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Amt</th></tr></thead><tbody>
+ ${v.lines.map(l=>{const it=S.items[l.item]||{};const d=[it.size,it.colour].filter(Boolean).join(' · ');return `<tr><td colspan="4">${esc(it.style||l.name||it.name)}${d?` <span style="color:#555">${esc(d)}</span>`:''}${it.code?`<br><span style="color:#555">${esc(it.code)}${+it.mrp?' · MRP '+inr(it.mrp,0):''}</span>`:''}</td></tr><tr><td></td><td class="n">${inr(l.qty,0)}</td><td class="n">${inr(l.rate)}${l.disc?`<br>-${inr(l.disc)}%`:''}</td><td class="n">${inr(l.taxable)}</td></tr>`}).join('')}</tbody></table><div class="rl"></div>
+ <table><tr><td>Pieces</td><td class="n">${inr(T.qty,0)}</td></tr><tr><td>Taxable</td><td class="n">${inr(T.taxable)}</td></tr>${T.inter?`<tr><td>IGST</td><td class="n">${inr(T.igst)}</td></tr>`:`<tr><td>CGST</td><td class="n">${inr(T.cgst)}</td></tr><tr><td>SGST</td><td class="n">${inr(T.sgst)}</td></tr>`}
+ ${T.round?`<tr><td>Round off</td><td class="n">${inr(T.round)}</td></tr>`:''}<tr><td><b style="font-size:13px">TOTAL</b></td><td class="n"><b style="font-size:13px">₹${inr(T.total)}</b></td></tr></table><div class="rl"></div>
+ <table><thead><tr><th style="text-align:left">GST %</th><th class="n">Taxable</th><th class="n">Tax</th></tr></thead><tbody>${Object.entries(gs).map(([g,x])=>`<tr><td>${g}%</td><td class="n">${inr(x.taxable)}</td><td class="n">${inr(x.tax)}</td></tr>`).join('')}</tbody></table>
+ <div class="rl"></div><div class="c" style="font-size:10px">${esc(co.terms||'')}</div><div class="c" style="margin-top:4px"><b>Thank you! Visit again.</b></div>`}
+VIEWS.invoice={render:p=>{const v=S.vouchers[p.id];if(!v)return head('Invoice not found','');const pp=billPaper(p);
+ return `${head(`${VT[v.type].name} ${v.no}`,`${esc(lname(v.party))} · ${fmtD(v.date)} · ₹${inr(v.tot.total)}`,`<select id="ppSel" aria-label="Paper" class="btn">${BILL_PAPERS.map(([k,l])=>`<option value="${k}" ${k===pp?'selected':''}>${l}</option>`).join('')}</select>${canPrint()?'<button class="btn" type="button" onclick="window.print()">Print</button>':''}<button class="btn pri" type="button" id="pdfBtn">${canPrint()?'Download PDF':'Download / print PDF'}</button><button class="btn" type="button" id="htmlBtn">Download HTML</button><button class="btn" type="button" data-go="vch" data-p='${esc(JSON.stringify({type:v.type,id:v.id}))}'>Alter</button>`)}
+ <div class="paper-wrap">${paperHTML(v,pp)}</div>`},
+ after:(el,p)=>{const v=S.vouchers[p.id];if(!v)return;const fn=(v.no||'invoice').replace(/[^\w-]+/g,'_');const pp=billPaper(p);
+  $('#ppSel').onchange=e=>{cur.p={...p,paper:e.target.value};render()};
   $('#htmlBtn').onclick=()=>saveFile(fn+'.html',`<!doctype html><meta charset="utf-8"><title>${esc(v.no)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #444;padding:4px 5px;vertical-align:top}th{background:#eee}.n{text-align:right;white-space:nowrap}.nb td{border:0;padding:2px 0}h2{text-align:center;letter-spacing:.08em}.co{font-size:20px;font-weight:700}@media print{body{margin:0}}</style>`+invoiceHTML(v));
   $('#pdfBtn').onclick=async()=>{const b=$('#pdfBtn');b.disabled=true;b.textContent='Preparing…';
    try{if(!window.html2canvas||!window.jspdf)throw new Error('PDF tools did not load');const canvas=await html2canvas($('#paper'),{scale:2,backgroundColor:'#ffffff'});
-    const pdf=new jspdf.jsPDF({unit:'pt',format:'a4'});const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();const ih=canvas.height*pw/canvas.width;
+    const rw=pp==='t58'?58:80;const pdf=pp[0]==='t'?new jspdf.jsPDF({unit:'mm',format:[rw,Math.max(rw,canvas.height*rw/canvas.width)],orientation:'portrait'}):new jspdf.jsPDF({unit:'pt',format:pp});const pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();const ih=canvas.height*pw/canvas.width;
     let y=0;const img=canvas.toDataURL('image/jpeg',.92);while(y<ih){if(y>0)pdf.addPage();pdf.addImage(img,'JPEG',0,-y,pw,ih);y+=ph}
     await saveFile(fn+'.pdf',pdf.output('blob'))}catch(e){toast('Could not build the PDF: '+e.message)}b.disabled=false;b.textContent=canPrint()?'Download PDF':'Download / print PDF'}}};
 function invoiceHTML(v){
@@ -1007,7 +1047,7 @@ VIEWS['ledger-form']={form:true,render:p=>{const l=p.id?L(p.id):{group:p.group||
  <div class="f"><label for="l_ph">Phone</label><input id="l_ph" name="phone" value="${esc(l.phone)}"></div>
  </div>
  <div id="partyBox"><div class="sec-t">GST and address</div><div class="form">
- <div class="f"><label for="l_reg">Registration type</label><select id="l_reg" name="regType">${['Regular','Composition','Unregistered','Consumer'].map(x=>`<option ${l.regType===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div class="f"><label for="l_reg">Registration type</label><input id="l_reg" name="regType" list="dl-regType" autocomplete="off" value="${esc(l.regType||'Regular')}"></div>
  <div class="f"><label for="l_gstin">GSTIN</label><input id="l_gstin" name="gstin" maxlength="15" value="${esc(l.gstin)}"><span class="hint" id="gstHint"></span></div>
  <div class="f"><label for="l_state">State</label><select id="l_state" name="state">${stateOpts(l.state)}</select></div>
  <div class="f"><label for="l_email">Email</label><input id="l_email" name="email" value="${esc(l.email)}"></div>
@@ -1019,7 +1059,7 @@ VIEWS['ledger-form']={form:true,render:p=>{const l=p.id?L(p.id):{group:p.group||
  <div class="f"><label for="l_ifsc">IFSC</label><input id="l_ifsc" name="ifsc" value="${esc(l.ifsc)}"></div>
  <div class="f w2"><label for="l_br">Branch</label><input id="l_br" name="branch" value="${esc(l.branch)}"></div></div></div>
  <div class="bar"><button class="btn pri" type="submit">Save ledger</button><span class="hint" id="lErr"></span></div></form>`},
- after:(el,p)=>{const l=p.id?L(p.id):null;const f=$('#lf');
+ after:(el,p)=>{refreshLists();const l=p.id?L(p.id):null;const f=$('#lf');
   const vis=()=>{const g=$('#l_group').value;$('#partyBox').hidden=!(inGroup(g,'sd')||inGroup(g,'sc'));$('#bankBox').hidden=!(inGroup(g,'bank')||inGroup(g,'bod'))};vis();$('#l_group').onchange=vis;
   $('#l_gstin').oninput=e=>{const g=e.target.value.toUpperCase();const ok=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g);$('#gstHint').textContent=g?(ok?'Valid format · '+(STATE_NAME[g.slice(0,2)]||''):'Check the GSTIN: 15 characters, like 27ABCDE1234F1Z5'):'';if(ok){$('#l_state').value=g.slice(0,2);$('#l_reg').value='Regular'}};$('#l_gstin').oninput({target:$('#l_gstin')});
   $('#delL')&&($('#delL').onclick=()=>{const used=Object.values(S.vouchers).some(v=>(v.entries||[]).some(e=>e.l===l.id));if(used){toast('This ledger has vouchers. Delete or move those first.');return}confirmBox('Delete ledger?',l.name+' will be removed.','Delete',async()=>{await del('ledgers',l.id);formDirty=false;go('ledgers',{},false)})});
@@ -1041,17 +1081,17 @@ VIEWS.coa={render:()=>{const cnt={};for(const l of Object.values(S.ledgers))cnt[
 function itemFields(i){return `
  <div class="f w2"><label for="i_name">Item name (SKU)</label><input id="i_name" name="name" required value="${esc(i.name)}" placeholder="Filled from style, colour and size"></div>
  <div class="f"><label for="i_style">Style / design no.</label><input id="i_style" name="style" value="${esc(i.style)}"></div>
- <div class="f"><label for="i_code">SKU / barcode</label><input id="i_code" name="code" value="${esc(i.code)}"></div>
+ <div class="f"><label for="i_code">BCN / barcode</label><input id="i_code" name="code" value="${esc(i.code)}" autocomplete="off" placeholder="${bcnCfg().auto?'Blank = automatic':''}"></div>
  <div class="f"><label for="i_cat">Category</label><input id="i_cat" name="category" list="dl-cat" value="${esc(i.category)}"></div>
- <div class="f"><label for="i_gender">For</label><select id="i_gender" name="gender">${['Boys','Girls','Unisex'].map(x=>`<option ${i.gender===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div class="f"><label for="i_gender">For</label><input id="i_gender" name="gender" list="dl-gender" autocomplete="off" value="${esc(i.gender)}"></div>
  <div class="f"><label for="i_size">Size</label><input id="i_size" name="size" list="dl-size" value="${esc(i.size)}"></div>
- <div class="f"><label for="i_age">Age group</label><select id="i_age" name="ageGroup"><option value="">Select</option>${AGE_GROUPS.map(x=>`<option ${i.ageGroup===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div class="f"><label for="i_age">Age group</label><input id="i_age" name="ageGroup" list="dl-ageGroup" autocomplete="off" value="${esc(i.ageGroup)}"></div>
  <div class="f"><label for="i_col">Colour</label><input id="i_col" name="colour" list="dl-colour" value="${esc(i.colour)}"></div>
  <div class="f"><label for="i_fab">Fabric</label><input id="i_fab" name="fabric" list="dl-fabric" value="${esc(i.fabric)}"></div>
- <div class="f"><label for="i_season">Season</label><select id="i_season" name="season">${['All season','Summer','Winter','Festive'].map(x=>`<option ${i.season===x?'selected':''}>${x}</option>`).join('')}</select></div>
- <div class="f"><label for="i_unit">Unit</label><select id="i_unit" name="unit">${['PCS','SET','DOZ','BOX','KG','MTR'].map(x=>`<option ${(i.unit||'PCS')===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <div class="f"><label for="i_season">Season</label><input id="i_season" name="season" list="dl-season" autocomplete="off" value="${esc(i.season??'All season')}"></div>
+ <div class="f"><label for="i_unit">Unit</label><input id="i_unit" name="unit" list="dl-unit" autocomplete="off" value="${esc(i.unit||'PCS')}"></div>
  <div class="f"><label for="i_hsn">HSN code</label><input id="i_hsn" name="hsn" list="dl-hsn" value="${esc(i.hsn)}"></div>
- <div class="f"><label for="i_gst">GST rate</label><select id="i_gst" name="gst">${['auto','0','5','12','18'].map(g=>`<option value="${g}" ${String(i.gst??'auto')===g?'selected':''}>${g==='auto'?`Auto by price (${GST_RULE.lo}% / ${GST_RULE.hi}%)`:g+'%'}</option>`).join('')}</select></div>
+ <div class="f"><label for="i_gst">GST rate</label>${gstBox('i_gst','gst',i.gst)}</div>
  <div class="f"><label for="i_pr">Purchase rate</label><input id="i_pr" name="purRate" inputmode="decimal" value="${i.purRate??''}"></div>
  <div class="f"><label for="i_sr">Selling rate (wholesale)</label><input id="i_sr" name="saleRate" inputmode="decimal" value="${i.saleRate??''}"></div>
  <div class="f"><label for="i_mrp">MRP</label><input id="i_mrp" name="mrp" inputmode="decimal" value="${i.mrp??''}"></div>
@@ -1074,7 +1114,10 @@ VIEWS['item-form']={form:true,render:p=>{const i=p.id?S.items[p.id]:{gst:'auto',
   $('#delI')&&($('#delI').onclick=()=>{if(Object.values(S.vouchers).some(v=>(v.lines||[]).some(l=>l.item===i.id))){toast('This item is used in vouchers and cannot be deleted.');return}confirmBox('Delete item?',i.name+' will be removed.','Delete',async()=>{await del('items',i.id);formDirty=false;go('items',{},false)})});
   f.onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.name=d.name.trim();const ex=itemByName(d.name);if(ex&&ex.id!==i?.id){$('#iErr').textContent='An item with this name already exists.';return}
    for(const k of ['purRate','saleRate','mrp','reorder','opQty','opRate'])d[k]=d[k]===''?'':+d[k];
-   await put('items',{...(i||{}),...d,id:i?.id||uid('I')});await rememberValues([d]);formDirty=false;toast('Item saved');if(hist.length&&hist[hist.length-1].view==='vch')back();else go('items',{},false)}}};
+   if(normGst(d.gst)===null){$('#iErr').textContent='GST rate must be Auto or a number such as 5.';$('#i_gst').focus();return}d.gst=normGst(d.gst);d.unit=String(d.unit||'').trim().toUpperCase()||'PCS';
+   d.code=String(d.code||'').trim().toUpperCase();{const ec=itemByCode(d.code);if(ec&&ec.id!==i?.id){$('#iErr').textContent='BCN '+d.code+' is already used by '+ec.name+'.';$('#i_code').focus();return}}
+   const rec={...(i||{}),...d,id:i?.id||uid('I')};if(!isFabric(rec))await giveBCNs([rec]);
+   await put('items',rec);await rememberValues([d]);formDirty=false;toast('Item saved');if(hist.length&&hist[hist.length-1].view==='vch')back();else go('items',{},false)}}};
 VIEWS.variants={render:p=>{const st=stockAt(P.to);const by={};for(const i of Object.values(S.items))if(i.style)(by[i.style]=by[i.style]||[]).push(i);const q=(p.q||'').toLowerCase();
  const rows=Object.entries(by).filter(([k,a])=>!q||[k,a[0].category,a[0].fabric].join(' ').toLowerCase().includes(q)).sort((x,y)=>x[0].localeCompare(y[0],undefined,{numeric:true}));
  return `${head('Styles','Each style has its own sizes, colours, and size-wise MRP and rates. Every colour and size becomes a stock item.','<button class="btn pri" type="button" id="newStyle">New style</button>')}
@@ -1088,10 +1131,10 @@ VIEWS.variants={render:p=>{const st=stockAt(P.to);const by={};for(const i of Obj
 
 VIEWS.items={render:p=>{const st=stockAt(P.to);const q=(p.q||'').toLowerCase();
  const list=Object.values(S.items).filter(i=>!q||[i.name,i.style,i.category,i.colour,i.size,i.code,...customParams().map(c=>i[c.key])].join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
- return `${head('Stock items',`${list.length} items · stock as at ${fmtD(P.to)}`,`<button class="btn pri" type="button" data-go="item-form">Create item</button><button class="btn" type="button" data-go="variants">Styles (size × colour)</button>${exportBtn('stock-items')}`)}
+ return `${head('Stock items',`${list.length} items · stock as at ${fmtD(P.to)}`,`<button class="btn pri" type="button" data-go="item-form">Create item</button><button class="btn" type="button" data-go="bulk-items">Create in bulk</button><button class="btn" type="button" data-go="variants">Styles (size × colour)</button><button class="btn" type="button" data-go="labels">Barcode labels</button>${exportBtn('stock-items')}`)}
  <div class="bar"><div class="f" style="flex-basis:280px"><label for="iq">Search</label><input id="iq" value="${esc(p.q||'')}" placeholder="Style, category, colour, size"></div></div>
- <div class="tw"><table class="t"><thead><tr><th>Item</th><th>Category</th><th>For</th><th>Size</th><th>Colour</th><th>Fabric</th>${customParams().map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>HSN</th><th>GST</th><th class="n">Sale rate</th><th class="n">MRP</th><th class="n">In stock</th></tr></thead><tbody>
- ${list.map(i=>`<tr class="click" data-go="item-form" data-p='${esc(JSON.stringify({id:i.id}))}'><td>${esc(i.name)}${i.sample?' <span class="pill">Sample</span>':''}</td><td>${esc(i.category)}</td><td>${esc(i.gender)}</td><td>${esc(i.size)}</td><td>${esc(i.colour)}</td><td>${esc(i.fabric)}</td>${customParams().map(c=>`<td>${esc(i[c.key])}</td>`).join('')}<td>${esc(i.hsn)}</td><td>${i.gst==='auto'||!i.gst?'Auto':i.gst+'%'}</td><td class="n">${amt(i.saleRate)}</td><td class="n">${amt(i.mrp)}</td><td class="n ${(st[i.id]?.qty||0)<=(+i.reorder||0)&&i.reorder?'neg':''}">${inr(st[i.id]?.qty||0,0)}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">No items yet.</td></tr>'}</tbody></table></div>`},
+ <div class="tw"><table class="t"><thead><tr><th>Item</th><th>BCN</th><th>Category</th><th>For</th><th>Size</th><th>Colour</th><th>Fabric</th>${customParams().map(c=>`<th>${esc(c.label)}</th>`).join('')}<th>HSN</th><th>GST</th><th class="n">Sale rate</th><th class="n">MRP</th><th class="n">In stock</th></tr></thead><tbody>
+ ${list.map(i=>`<tr class="click" data-go="item-form" data-p='${esc(JSON.stringify({id:i.id}))}'><td>${esc(i.name)}${i.sample?' <span class="pill">Sample</span>':''}</td><td class="num" style="text-align:left">${esc(i.code)}</td><td>${esc(i.category)}</td><td>${esc(i.gender)}</td><td>${esc(i.size)}</td><td>${esc(i.colour)}</td><td>${esc(i.fabric)}</td>${customParams().map(c=>`<td>${esc(i[c.key])}</td>`).join('')}<td>${esc(i.hsn)}</td><td>${i.gst==='auto'||!i.gst?'Auto':i.gst+'%'}</td><td class="n">${amt(i.saleRate)}</td><td class="n">${amt(i.mrp)}</td><td class="n ${(st[i.id]?.qty||0)<=(+i.reorder||0)&&i.reorder?'neg':''}">${inr(st[i.id]?.qty||0,0)}</td></tr>`).join('')||'<tr><td colspan="12" class="empty">No items yet.</td></tr>'}</tbody></table></div>`},
  after:(el,p)=>{let t;$('#iq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{cur.p={...p,q:e.target.value};render();const i=$('#iq');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)}}};
 
 /* ---------- day book ---------- */
@@ -1348,7 +1391,7 @@ function fabricWindow(f,onDone){const root=$('#modalRoot');f=f||{};const isNew=!
  ${fld('fabric','Fabric type',f.fabric,'list="dl-fabric" required placeholder="e.g. Loopknit Lycra"')}${fld('gsm','GSM',f.gsm,'inputmode="numeric" placeholder="e.g. 220"')}${fld('colour','Colour',f.colour,'list="dl-colour" placeholder="e.g. Navy"')}
  <div class="f w2"><label for="fw_name">Name</label><input id="fw_name" name="name" required value="${esc(f.name||'')}"></div>
  ${fld('purRate','Rate per kg (₹)',f.purRate,'inputmode="decimal"')}${fld('hsn','HSN code',f.hsn??'6006')}
- <div class="f"><label for="fw_gst">GST rate</label><select id="fw_gst" name="gst">${['5','12','18','0'].map(g=>`<option value="${g}" ${String(f.gst??'5')===g?'selected':''}>${g}%</option>`).join('')}</select></div>
+ <div class="f"><label for="fw_gst">GST rate (%)</label><input id="fw_gst" name="gst" list="dl-gstn" inputmode="decimal" value="${esc(f.gst??'5')}"></div>
  ${fld('opQty','Opening stock (kg)',f.opQty,'inputmode="decimal"')}${fld('opBatch','Opening lot / roll no.',f.opBatch)}
  </div><div class="bar" style="justify-content:flex-end"><span class="hint" id="fwErr" style="margin-right:auto"></span>${isNew?'':'<button class="btn danger" type="button" id="fwDel">Delete</button>'}<button class="btn" type="button" id="fwNo">Cancel</button><button class="btn pri" type="submit">Save fabric</button></div></form></div></div>`;
  let touched=!isNew;const auto=()=>{if(!touched)$('#fw_name').value=[$('#fw_fabric').value.trim(),$('#fw_gsm').value.trim()?$('#fw_gsm').value.trim()+' GSM':'',$('#fw_colour').value.trim()].filter(Boolean).join(' ')};
@@ -1357,6 +1400,7 @@ function fabricWindow(f,onDone){const root=$('#modalRoot');f=f||{};const isNew=!
  $('#fwDel')&&($('#fwDel').onclick=async()=>{if(Object.values(S.vouchers).some(v=>(v.lines||[]).some(l=>l.item===f.id)||(v.fabrics||[]).some(x=>x.item===f.id))){$('#fwErr').textContent='This fabric is used in bills or production and cannot be deleted.';return}await del('items',f.id);root.innerHTML='';toast('Fabric deleted');render()});
  $('#fwF').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));for(const k in d)d[k]=String(d[k]).trim();
   const ex=itemByName(d.name);if(ex&&ex.id!==f.id){$('#fwErr').textContent='An item with this name already exists.';return}
+  {const g=normGst(d.gst);if(g===null||g==='auto'){$('#fwErr').textContent='Type the GST rate as a number, such as 5.';return}d.gst=g}
   const it={...f,...d,id:f.id||uid('I'),kind:'fabric',unit:'KG',category:'Fabric',gender:'',purRate:d.purRate===''?'':+d.purRate,opQty:d.opQty===''?'':+d.opQty,opRate:d.opQty===''?'':(+d.purRate||+f.opRate||0),opGodown:f.opGodown||godowns()[0]};
   await put('items',it);await rememberValues([{fabric:it.fabric,colour:it.colour}]);refreshLists();root.innerHTML='';toast('Fabric saved');onDone&&onDone(it)};
  $('#fw_fabric').focus()}
@@ -1444,7 +1488,7 @@ VIEWS.prod={form:true,render:p=>{const v=p.id?S.vouchers[p.id]:null;if(p.id&&!v)
    const tpl=fam[0];const made=[];
    for(const l of lines){if(l.it)continue;let name=`${tpl.style} - ${l.c} - ${l.z}`;if(itemByName(name))name+=' #'+Math.random().toString(36).slice(2,5);const sib=fam.find(i=>i.size===l.z)||tpl;
     const it={id:uid('I'),name,style:tpl.style,colour:l.c,size:l.z,ageGroup:ageFromSize(l.z),unit:tpl.unit||'PCS',season:tpl.season||'All season',code:'',category:tpl.category,gender:tpl.gender,fabric:tpl.fabric,hsn:tpl.hsn,gst:tpl.gst,mrp:sib.mrp??'',saleRate:sib.saleRate??'',purRate:sib.purRate??'',fabG:sib.fabG??'',...Object.fromEntries(customParams().map(c=>[c.key,tpl[c.key]||'']))};
-    await put('items',it);made.push(it);l.it=it}
+    await giveBCNs([it]);await put('items',it);made.push(it);l.it=it}
    if(made.length)await rememberValues(made);
    const nn=nextNo('production',fd.date);
    const out={...(v||{}),id:v?.id||uid('V'),type:'production',no:fd.no.trim(),date:fd.date,style:tpl.style,batch:fd.batch.trim(),godown:fd.godown||godowns()[0],charge:+fd.charge||0,narr:fd.narr||'',
@@ -1509,7 +1553,7 @@ function devLabel(col,x){return col==='ledgers'||col==='items'?x.name:col==='vou
 VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();const g=GST_RULE;
  const box=(k,l)=>`<label class="chk"><input type="checkbox" name="bc_${k}" ${bc[k]?'checked':''}>${esc(l)}</label>`;
  const dev=devOn();const n=k=>Object.keys(S[k]||{}).length;
- return `${head('Settings','Options for the whole app. With cloud sync, saved settings reach every device.','<button class="btn" type="button" data-go="company">Company &amp; GST details</button>')}
+ return `${head('Settings','Options for the whole app. With cloud sync, saved settings reach every device.','<button class="btn" type="button" data-go="hardware">Hardware &amp; barcodes</button><button class="btn" type="button" data-go="company">Company &amp; GST details</button>')}
  <form id="stf" class="card" data-save>
  <div class="sec-t" style="margin-top:0">Dropdown lists</div>
  <p class="hint">One value per line. These are the choices offered when you create items and enter bills. A new value typed on an item is added here automatically.</p>
@@ -1525,8 +1569,8 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
  <div class="f w2"><label for="st_terms">Terms printed on bills</label><input id="st_terms" name="terms" value="${esc(c.terms||'')}"></div></div>
  <div class="sec-t">GST auto rate</div>
  <div class="form"><div class="f"><label for="st_gl">Price limit per piece (₹)</label><input id="st_gl" name="gLimit" inputmode="decimal" value="${g.limit}"></div>
- <div class="f"><label for="st_glo">Rate up to the limit</label><select id="st_glo" name="gLo">${[0,5,12,18,28].map(x=>`<option ${x===g.lo?'selected':''} value="${x}">${x}%</option>`).join('')}</select></div>
- <div class="f"><label for="st_ghi">Rate above the limit</label><select id="st_ghi" name="gHi">${[0,5,12,18,28].map(x=>`<option ${x===g.hi?'selected':''} value="${x}">${x}%</option>`).join('')}</select></div>
+ <div class="f"><label for="st_glo">Rate up to the limit (%)</label><input id="st_glo" name="gLo" list="dl-gstn" inputmode="decimal" value="${g.lo}"></div>
+ <div class="f"><label for="st_ghi">Rate above the limit (%)</label><input id="st_ghi" name="gHi" list="dl-gstn" inputmode="decimal" value="${g.hi}"></div>
  <div class="f w4"><span class="hint">Applies to new and altered bills. Bills already saved keep their tax.</span></div></div>
  <div class="sec-t">Voucher numbering</div>
  <div class="form">${Object.entries(VT).map(([k,t])=>`<div class="f"><label for="pre_${k}">${esc(t.name)} prefix</label><input id="pre_${k}" name="pre_${k}" value="${esc(k==='sales'?(c.invPrefix||'UT'):(c.prefixes?.[k]||t.pre))}"></div>`).join('')}
@@ -1549,12 +1593,14 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
  after:()=>{const f=$('#stf');const c=S.company||{};
   f.onsubmit=async e=>{e.preventDefault();const fd=new FormData(f);const err=$('#stErr');err.textContent='';const lines=x=>String(x||'').split(/\r?\n/).map(y=>y.trim()).filter(Boolean);
    const limit=+fd.get('gLimit');if(!(limit>0)){err.textContent='Enter a price limit above zero.';$('#st_gl').focus();return}
+   const gLo=normGst(fd.get('gLo')),gHi=normGst(fd.get('gHi'));if(gLo===null||gLo==='auto'||gHi===null||gHi==='auto'){err.textContent='Type both GST rates as numbers, such as 5 and 18.';return}
    const cp=[...new Set(lines(fd.get('customParams')))];
    const lists={...(c.lists||{})};for(const [k] of listKeys())if(fd.has('list_'+k))lists[k]=[...new Set(lines(fd.get('list_'+k)))];
    const prefixes={};for(const k of Object.keys(VT))if(k!=='sales'){const p=String(fd.get('pre_'+k)||'').trim().replace(/\//g,'-');if(p&&p!==VT[k].pre)prefixes[k]=p}
    const bill={};for(const k of Object.keys(BILL_DEF))bill[k]=fd.has('bc_'+k);
-   await put('company',{...c,lists,customParams:cp,bill,invParams:fd.getAll('invParams'),invLayout:fd.get('invLayout'),invSizeSummary:fd.get('invSizeSummary'),terms:fd.get('terms'),gstRule:{limit,lo:+fd.get('gLo'),hi:+fd.get('gHi')},prefixes,invPrefix:String(fd.get('pre_sales')||'').trim().replace(/\//g,'-')||'UT'});
+   await put('company',{...c,lists,customParams:cp,bill,invParams:fd.getAll('invParams'),invLayout:fd.get('invLayout'),invSizeSummary:fd.get('invSizeSummary'),terms:fd.get('terms'),gstRule:{limit,lo:+gLo,hi:+gHi},prefixes,invPrefix:String(fd.get('pre_sales')||'').trim().replace(/\//g,'-')||'UT'});
    formDirty=false;toast('Settings saved');render()};
+  refreshLists();
   $('#devT').onchange=e=>{devSet(e.target.checked);render()};
   if(!devOn())return;
   const fill=()=>{const col=$('#dvCol').value;const recs=col==='company'?[['company','Company']]:Object.values(S[col]||{}).map(x=>[x.id,devLabel(col,x)]).sort((a,b)=>a[1].localeCompare(b[1]));$('#dvId').innerHTML=recs.map(([id,l])=>`<option value="${esc(id)}">${esc(l)}</option>`).join('');$('#dvJson').value='';$('#dvMsg').textContent=''};
@@ -1605,6 +1651,339 @@ function gridEntry(type,onDone){
   root.innerHTML='';if(out.length)onDone(out)};
  $('#gStyle').focus();
 }
+
+/* ---------- BCN barcodes: automatic numbering, Code 128 drawing ---------- */
+const BCN_DEF={auto:true,mode:'serial',prefix:'UT',width:6,next:1,pattern:'{STYLE}{COL}{SIZE}{SEQ}'};
+function bcnCfg(){return{...BCN_DEF,...(S.company?.bcn||{})}}
+const bcnClean=s=>String(s??'').toUpperCase().replace(/[^A-Z0-9]+/g,'');
+function itemByCode(c){c=String(c||'').trim().toUpperCase();if(!c)return null;return Object.values(S.items).find(i=>String(i.code||'').trim().toUpperCase()===c)||null}
+function ean13(d12){let s=0;for(let i=0;i<12;i++)s+=(+d12[i])*(i%2?3:1);return d12+((10-s%10)%10)}
+function bcnMake(it,n,cfg){const seq=String(n).padStart(Math.min(12,Math.max(1,+cfg.width||1)),'0');
+ if(cfg.mode==='ean'){const base=String(cfg.prefix||'').replace(/\D/g,'').slice(0,6)||'20';return ean13((base+String(n).padStart(12-base.length,'0')).slice(0,12))}
+ if(cfg.mode==='pattern'){const tok={PRE:bcnClean(cfg.prefix),STYLE:bcnClean(it.style||it.name).slice(0,12),COL:bcnClean(it.colour).slice(0,3),SIZE:bcnClean(it.size),CAT:bcnClean(it.category).slice(0,2),SEQ:seq,YY:todayISO().slice(2,4)};
+  return String(cfg.pattern||'').replace(/\{(\w+)\}/g,(m,k)=>tok[k.toUpperCase()]??'').toUpperCase().replace(/[^A-Z0-9\-]/g,'')}
+ return bcnClean(cfg.prefix)+seq}
+/* Fills .code on items that have none. Returns the next running number to store. */
+function allocBCNs(list,cfg=bcnCfg()){const used=new Set(Object.values(S.items).map(i=>String(i.code||'').trim().toUpperCase()).filter(Boolean));
+ for(const it of list)if(String(it.code||'').trim())used.add(String(it.code).trim().toUpperCase());
+ let n=Math.max(1,+cfg.next||1);const seqd=cfg.mode!=='pattern'||/\{SEQ\}/i.test(cfg.pattern||'');
+ for(const it of list){if(String(it.code||'').trim())continue;let c;
+  if(seqd){do{c=bcnMake(it,n++,cfg)}while(used.has(c)&&n<1e9)}else{const b=bcnMake(it,0,cfg)||'ITEM';c=b;let k=2;while(used.has(c))c=b+'-'+(k++)}
+  used.add(c);it.code=c}
+ return n}
+async function giveBCNs(list,force){const cfg=bcnCfg();if(!cfg.auto&&!force)return 0;const todo=list.filter(i=>!String(i.code||'').trim()).length;if(!todo)return 0;
+ const n=allocBCNs(list,cfg);if(n!==(+cfg.next||1))await put('company',{...S.company,bcn:{...(S.company.bcn||{}),next:n}});return todo}
+const C128=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+/* Code 128 widths (bar, space, bar…) in modules. All-digit codes of even length use the compact set C. */
+function code128(text){text=String(text??'');let codes;
+ if(/^\d+$/.test(text)&&text.length>=4&&text.length%2===0){codes=[105];for(let i=0;i<text.length;i+=2)codes.push(+text.slice(i,i+2))}
+ else{codes=[104];for(const ch of text){const c=ch.charCodeAt(0);if(c>=32&&c<=126)codes.push(c-32)}}
+ let sum=codes[0];for(let i=1;i<codes.length;i++)sum+=codes[i]*i;codes.push(sum%103,106);
+ return codes.map(c=>C128[c]).join('').split('').map(Number)}
+/* Style, then colour, then size in the size-list order. */
+function itemOrder(a,b){const o=SIZE_ORDER();const zi=z=>{const i=o.indexOf(z);return i<0?999:i};return String(a.style||a.name).localeCompare(String(b.style||b.name),undefined,{numeric:true})||String(a.colour||'').localeCompare(String(b.colour||''))||zi(a.size)-zi(b.size)||String(a.name).localeCompare(String(b.name))}
+const barModules=w=>w.reduce((a,b)=>a+b,0);
+function barSVG(text,hPx=40){const w=code128(text);const tot=barModules(w)+20;let x=10,r='';w.forEach((m,i)=>{if(i%2===0)r+=`<rect x="${x}" y="0" width="${m}" height="100"/>`;x+=m});
+ return `<svg viewBox="0 0 ${tot} 100" preserveAspectRatio="none" style="width:100%;height:${hPx}px;display:block" role="img" aria-label="Barcode ${esc(text)}"><rect x="0" y="0" width="${tot}" height="100" fill="#fff"/><g fill="#000">${r}</g></svg>`}
+
+/* ---------- hardware settings (kept on each device; a company default can be set) ---------- */
+const HW_DEF={lang:'pdf',dpi:203,lw:38,lh:25,cols:2,gx:2,gy:2,sheet:'roll',mx:5,my:5,bh:8,font:7,top:'',fields:['top','name','colsize','barcode','code','mrp'],bill:'a4',scanAuto:true,scanMerge:true};
+const HW_FIELDS=[['top','Brand line'],['name','Style or item name'],['colsize','Colour and size'],['cat','Category'],['barcode','Barcode'],['code','BCN number'],['mrp','MRP'],['taxnote','“Incl. of all taxes”'],['price','Selling rate']];
+function hwCfg(){let o={};try{o=JSON.parse(localStorage.getItem('dj-hw')||'{}')||{}}catch(e){}return{...HW_DEF,...(S.company?.hwDefault||{}),...o}}
+function hwSave(o){try{localStorage.setItem('dj-hw',JSON.stringify(o));return true}catch(e){return false}}
+function labelLines(it,hw){const f=new Set(hw.fields||[]);const out=[];const co=S.company||{};
+ if(f.has('top'))out.push({t:hw.top||co.brand||co.name||'',b:1,s:1});
+ if(f.has('name'))out.push({t:it.style||it.name,b:1});
+ if(f.has('cat')&&it.category)out.push({t:it.category});
+ if(f.has('colsize')){const t=[it.colour,it.size?'Size '+it.size:''].filter(Boolean).join(' · ');if(t)out.push({t})}
+ if(f.has('barcode')&&it.code)out.push({bar:it.code});
+ if(f.has('code')&&it.code)out.push({t:it.code,s:-1,mono:1});
+ if(f.has('price')&&+it.saleRate)out.push({t:'Rate ₹'+inr(it.saleRate,0)});
+ if(f.has('mrp')&&+it.mrp)out.push({t:'MRP ₹'+inr(it.mrp,2),b:1,s:2});
+ if(f.has('taxnote'))out.push({t:'(Incl. of all taxes)',s:-1});
+ return out}
+function labelHTML(it,hw){const pt=+hw.font||7;
+ return `<div class="lbl" style="width:${+hw.lw}mm;height:${+hw.lh}mm">${labelLines(it,hw).map(l=>l.bar?`<div style="margin:.4mm 0;height:${+hw.bh}mm">${barSVG(l.bar,0).replace('height:0px','height:100%')}</div>`:`<div style="font-size:${pt+(l.s||0)}pt;font-weight:${l.b?700:400};${l.mono?'letter-spacing:.06em;':''}">${esc(l.t)}</div>`).join('')}</div>`}
+const lblPlain=t=>String(t).replace(/₹/g,'Rs.').replace(/[^\x20-\x7E]/g,'-');
+/* PDF: one page per row of labels on a roll, or a grid on A4 sheets. */
+function labelsPDF(list,hw){const W=+hw.lw,H=+hw.lh,cols=Math.max(1,+hw.cols||1),gx=+hw.gx||0,gy=+hw.gy||0,roll=hw.sheet!=='a4';
+ const mx=roll?0:(+hw.mx||0),my=roll?0:(+hw.my||0);const pw=roll?cols*W+(cols-1)*gx:210,ph=roll?H:297;
+ const pdf=new jspdf.jsPDF({unit:'mm',format:[pw,ph],orientation:pw>ph?'landscape':'portrait'});
+ const rows=roll?1:Math.max(1,Math.floor((ph-2*my+gy)/(H+gy)));const per=rows*cols;
+ list.forEach((it,i)=>{const k=i%per;if(i&&!k)pdf.addPage([pw,ph],pw>ph?'landscape':'portrait');const x=mx+(k%cols)*(W+gx),y=my+Math.floor(k/cols)*(H+gy);drawLabelPDF(pdf,it,hw,x,y)});
+ return pdf}
+function drawLabelPDF(pdf,it,hw,x,y){const W=+hw.lw,pt=+hw.font||7,pad=1.2,cx=x+W/2;let cy=y+pad;
+ for(const l of labelLines(it,hw)){
+  if(l.bar){const w=code128(l.bar);const mods=barModules(w);const mw=Math.min(0.5,(W-2*pad)/(mods+16));const bw=mods*mw;let bx=cx-bw/2;cy+=0.4;
+   pdf.setFillColor(0,0,0);w.forEach((m,i)=>{if(i%2===0)pdf.rect(bx,cy,m*mw,+hw.bh,'F');bx+=m*mw});cy+=+hw.bh+0.4;continue}
+  const size=pt+(l.s||0);pdf.setFont(l.mono?'courier':'helvetica',l.b?'bold':'normal');pdf.setFontSize(size);const h=size*0.3528;
+  pdf.text(lblPlain(l.t),cx,cy+h*0.82,{align:'center',maxWidth:W-2*pad});cy+=h*1.12}}
+/* Printer languages for thermal label printers: TSPL (TSC and most Indian printers) and ZPL (Zebra). */
+function labelsRaw(list,hw){const dpm=(+hw.dpi||203)/25.4,D=mm=>Math.round(mm*dpm);const W=+hw.lw,H=+hw.lh,cols=Math.max(1,+hw.cols||1),gx=+hw.gx||0;
+ const q=t=>lblPlain(t).replace(/"/g,"'");const big=(+hw.dpi||203)>=300;const out=[];
+ const rows=[];for(let i=0;i<list.length;i+=cols)rows.push(list.slice(i,i+cols));
+ if(hw.lang==='zpl'){for(const r of rows){out.push('^XA','^PW'+D(cols*W+(cols-1)*gx),'^LL'+D(H),'^LH0,0');
+   r.forEach((it,c)=>{const x0=D(c*(W+gx)),w=D(W)-D(2);let y=D(1.2);
+    for(const l of labelLines(it,hw)){if(l.bar){const mods=barModules(code128(l.bar));const n=Math.max(1,Math.min(4,Math.floor(D(W)/(mods+16))));const bx=x0+Math.max(0,Math.round((D(W)-mods*n)/2));out.push(`^FO${bx},${y}^BY${n}^BCN,${D(+hw.bh)},N,N,N^FD${q(l.bar)}^FS`);y+=D(+hw.bh)+D(0.8);continue}
+     const h=Math.round(((+hw.font||7)+(l.s||0))*0.3528*dpm);out.push(`^FO${x0+D(1)},${y}^A0N,${h},${h}^FB${w},1,0,C^FD${q(l.t)}^FS`);y+=Math.round(h*1.15)}});
+   out.push('^PQ1','^XZ')}
+  return out.join('\n')+'\n'}
+ out.push(`SIZE ${cols*W+(cols-1)*gx} mm, ${H} mm`,`GAP ${+hw.gy||0} mm, 0 mm`,'DIRECTION 1','REFERENCE 0,0','CODEPAGE 1252');
+ for(const r of rows){out.push('CLS');
+  r.forEach((it,c)=>{const x0=D(c*(W+gx)),wd=D(W);let y=D(1.2);
+   for(const l of labelLines(it,hw)){if(l.bar){const mods=barModules(code128(l.bar));const n=Math.max(1,Math.min(4,Math.floor(wd/(mods+16))));const bx=x0+Math.max(0,Math.round((wd-mods*n)/2));out.push(`BARCODE ${bx},${y},"128",${D(+hw.bh)},0,0,${n},${n},"${q(l.bar)}"`);y+=D(+hw.bh)+D(0.8);continue}
+    const font=(l.s||0)>0?'3':(l.s||0)<0?'1':'2';const cw={1:8,2:12,3:16}[font]*(big?1.5:1),ch={1:12,2:20,3:24}[font]*(big?1.5:1);const t=q(l.t).slice(0,Math.floor(wd/cw));
+    out.push(`TEXT ${x0+Math.max(0,Math.round((wd-t.length*cw)/2))},${y},"${font}",0,1,1,"${t}"`);y+=Math.round(ch*1.15)}});
+  out.push('PRINT 1,1')}
+ return out.join('\r\n')+'\r\n'}
+function printLabelsHTML(list,hw){const roll=hw.sheet!=='a4';const cols=Math.max(1,+hw.cols||1);
+ const page=roll?`${cols*(+hw.lw)+(cols-1)*(+hw.gx||0)}mm ${+hw.lh}mm`:'A4';
+ return `<style>@page{size:${page};margin:${roll?0:`${+hw.my||0}mm ${+hw.mx||0}mm`}}#paper.lblsheet{width:auto;padding:0;box-shadow:none;background:#fff}.lblsheet .lbls{display:grid;grid-template-columns:repeat(${cols},${+hw.lw}mm);column-gap:${+hw.gx||0}mm;row-gap:${roll?0:(+hw.gy||0)}mm}</style><div class="lbls">${list.map(it=>labelHTML(it,hw)).join('')}</div>`}
+
+VIEWS.hardware={form:true,render:()=>{const h=hwCfg();
+ const fld=(n,l,extra='')=>`<div class="f"><label for="hw_${n}">${l}</label><input id="hw_${n}" name="${n}" value="${esc(h[n])}" ${extra}></div>`;
+ const sel=(n,l,opts)=>`<div class="f"><label for="hw_${n}">${l}</label><select id="hw_${n}" name="${n}">${opts.map(([v,t])=>`<option value="${v}" ${String(h[n])===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
+ const b=bcnCfg();
+ return `${head('Hardware & barcodes','Barcode numbering, label printer, bill printer and barcode scanner. Printer and scanner settings belong to this device.','<button class="btn" type="button" data-go="labels">Print barcode labels</button>')}
+ <form id="hwF" class="card" data-save>
+ <div class="sec-t" style="margin-top:0">BCN (barcode number) format</div>
+ <p class="hint">Every new item gets its own BCN when it is saved without one. The format is shared by all devices.</p>
+ <div class="form">
+  <div class="f"><label for="bc_auto">New items</label><select id="bc_auto" name="bc_auto"><option value="1">Give a BCN automatically</option><option value="0" ${b.auto?'':'selected'}>I will type BCNs myself</option></select></div>
+  <div class="f"><label for="bc_mode">Format</label><select id="bc_mode" name="bc_mode"><option value="serial">Prefix + running number</option><option value="pattern" ${b.mode==='pattern'?'selected':''}>Pattern from style, colour and size</option><option value="ean" ${b.mode==='ean'?'selected':''}>13 digits (EAN style, numbers only)</option></select></div>
+  <div class="f"><label for="bc_prefix">Prefix</label><input id="bc_prefix" name="bc_prefix" value="${esc(b.prefix)}"></div>
+  <div class="f"><label for="bc_width">Digits in running number</label><input id="bc_width" name="bc_width" inputmode="numeric" value="${esc(b.width)}"></div>
+  <div class="f w2"><label for="bc_pattern">Pattern</label><input id="bc_pattern" name="bc_pattern" value="${esc(b.pattern)}"><span class="hint">Use {PRE} prefix, {STYLE}, {COL} first 3 letters of colour, {SIZE}, {CAT}, {YY} year, {SEQ} running number.</span></div>
+  <div class="f"><label for="bc_next">Next running number</label><input id="bc_next" name="bc_next" inputmode="numeric" value="${esc(b.next)}"></div>
+  <div class="f"><label>Example</label><div id="bcEx" class="num" style="text-align:left;padding:6px 0"></div></div>
+ </div>
+ <div class="bar"><button class="btn" type="button" id="bcFill">Give BCNs to items that have none</button><span class="hint" id="bcFillMsg">${Object.values(S.items).filter(i=>!isFabric(i)&&!String(i.code||'').trim()).length} items have no BCN.</span></div>
+ <div class="sec-t">Barcode label printer</div>
+ <div class="form">
+  ${sel('lang','Print labels as',[['pdf','PDF (any printer)'],['tspl','TSPL file (TSC, Argox, most thermal label printers)'],['zpl','ZPL file (Zebra)']])}
+  ${sel('dpi','Printer resolution',[[203,'203 dpi'],[300,'300 dpi']])}
+  ${sel('sheet','Label stock',[['roll','Roll of labels'],['a4','A4 sticker sheet']])}
+  ${fld('cols','Labels across','inputmode="numeric"')}
+  ${fld('lw','Label width (mm)','inputmode="decimal"')}${fld('lh','Label height (mm)','inputmode="decimal"')}
+  ${fld('gx','Gap between labels across (mm)','inputmode="decimal"')}${fld('gy','Gap between rows (mm)','inputmode="decimal"')}
+  ${fld('mx','Sheet side margin (mm)','inputmode="decimal"')}${fld('my','Sheet top margin (mm)','inputmode="decimal"')}
+  ${fld('bh','Barcode height (mm)','inputmode="decimal"')}${fld('font','Text size (pt)','inputmode="decimal"')}
+  <div class="f w2"><label for="hw_top">Brand line on label</label><input id="hw_top" name="top" value="${esc(h.top)}" placeholder="${esc(S.company?.brand||S.company?.name||'')}"></div>
+  <div class="f w4"><label>Printed on each label</label><div class="chips">${HW_FIELDS.map(([k,l])=>`<label class="chk"><input type="checkbox" name="fields" value="${k}" ${(h.fields||[]).includes(k)?'checked':''}>${esc(l)}</label>`).join('')}</div></div>
+ </div>
+ <div class="bar"><div class="card" style="padding:8px;background:#fff;color:#111" id="hwPrev"></div><button class="btn" type="button" id="hwTest">Test label</button></div>
+ <p class="hint">TSPL and ZPL files go straight to a thermal printer. On Windows, share the printer and run <code>copy /b labels.prn \\\\localhost\\PRINTERNAME</code>, or use the printer's own utility.</p>
+ <div class="sec-t">Bill printer</div>
+ <div class="form">${sel('bill','Paper',[['a4','A4 (full GST invoice)'],['a5','A5 (half page)'],['t80','80 mm thermal receipt (3 inch)'],['t58','58 mm thermal receipt (2 inch)']])}</div>
+ <div class="sec-t">Barcode scanner</div>
+ <p class="hint">USB and Bluetooth scanners type the BCN like a keyboard and press Enter. Scan into the item box of any bill.</p>
+ <div class="chips"><label class="chk"><input type="checkbox" name="scanAuto" ${h.scanAuto?'checked':''}>After a scan, put 1 piece and move to a new line</label><label class="chk"><input type="checkbox" name="scanMerge" ${h.scanMerge?'checked':''}>Scanning the same item again adds 1 to its line</label></div>
+ <div class="bar"><button class="btn pri" type="submit">Save <span style="opacity:.7">Ctrl+S</span></button><button class="btn" type="button" id="hwDef">Use on every new device</button><span class="hint" id="hwMsg"></span></div>
+ </form>`},
+ after:()=>{refreshLists();const f=$('#hwF');
+  const read=()=>{const fd=new FormData(f);const o={};for(const k of ['lang','sheet','top','bill'])o[k]=String(fd.get(k)||'').trim();for(const k of ['dpi','cols','lw','lh','gx','gy','mx','my','bh','font']){const x=+String(fd.get(k)||'').replace(',','.');o[k]=isFinite(x)&&x>=0?x:HW_DEF[k]}
+   o.cols=Math.max(1,Math.round(o.cols));if(!(o.lw>0))o.lw=HW_DEF.lw;if(!(o.lh>0))o.lh=HW_DEF.lh;o.fields=fd.getAll('fields');o.scanAuto=fd.has('scanAuto');o.scanMerge=fd.has('scanMerge');return o};
+  const readB=()=>{const fd=new FormData(f);return{...bcnCfg(),auto:fd.get('bc_auto')==='1',mode:fd.get('bc_mode'),prefix:String(fd.get('bc_prefix')||'').trim(),width:Math.max(1,Math.min(12,+fd.get('bc_width')||6)),pattern:String(fd.get('bc_pattern')||'').trim()||BCN_DEF.pattern,next:Math.max(1,Math.floor(+fd.get('bc_next')||1))}};
+  const sample={name:'UT-TP-101 - Navy - 4-5Y',style:'UT-TP-101',colour:'Navy',size:'4-5Y',category:'Track Pants',mrp:599,saleRate:320};
+  const prev=()=>{const b=readB();const it={...sample,code:bcnMake(sample,b.next,b)};$('#bcEx').textContent=it.code;$('#bc_pattern').closest('.f').style.display=b.mode==='pattern'?'':'none';$('#bc_width').closest('.f').style.display=b.mode==='ean'?'none':'';
+   const h=read();$('#hwPrev').innerHTML=labelHTML(it,h)};
+  f.addEventListener('input',prev);f.addEventListener('change',prev);prev();
+  $('#hwTest').onclick=async()=>{const h=read();const b=readB();const it={...sample,code:bcnMake(sample,b.next,b)};await outputLabels([it,it].slice(0,h.cols),h,'test-label')};
+  $('#bcFill').onclick=async()=>{const b=readB();await put('company',{...S.company,bcn:b});const list=Object.values(S.items).filter(i=>!isFabric(i)&&!String(i.code||'').trim()).sort(itemOrder).map(i=>({...i}));
+   if(!list.length){toast('Every item already has a BCN.');return}const n=await giveBCNs(list,true);for(const it of list)await put('items',it);toast(n+' items got a BCN');formDirty=false;render()};
+  $('#hwDef').onclick=async()=>{await put('company',{...S.company,hwDefault:read()});$('#hwMsg').textContent='New devices start with these printer settings.'};
+  f.onsubmit=async e=>{e.preventDefault();const h=read();const ok=hwSave(h);const b=readB();await put('company',{...S.company,bcn:b});formDirty=false;toast(ok?'Hardware settings saved':'BCN format saved. This device could not keep its printer settings.');render()}}};
+
+/* Gives the labels as PDF (download or print), or as a printer file. */
+async function outputLabels(list,hw,base,how){if(!list.length){toast('No labels to print.');return}
+ if(how==='print'){const p=document.createElement('div');p.id='paper';p.className='paper lblsheet';p.innerHTML=printLabelsHTML(list,hw);document.body.appendChild(p);const done=()=>{p.remove();window.removeEventListener('afterprint',done)};window.addEventListener('afterprint',done);setTimeout(()=>{window.print();setTimeout(done,1500)},50);return}
+ if(hw.lang==='tspl'||hw.lang==='zpl'){await saveFile(base+(hw.lang==='zpl'?'.zpl':'.prn'),new Blob([labelsRaw(list,hw)],{type:'application/octet-stream'}));return}
+ if(!window.jspdf){toast('The PDF tool did not load. Check the internet connection and reload.');return}
+ try{await saveFile(base+'.pdf',labelsPDF(list,hw).output('blob'))}catch(e){toast('Could not build the labels: '+e.message)}}
+
+/* ---------- barcode labels screen ---------- */
+VIEWS.labels={render:p=>{const list=(p.list||[]).filter(x=>S.items[x.id]);const hw=hwCfg();const stk=stockAt('9999-12-31');
+ const bills=vSorted().filter(v=>v.type==='purchase'||v.type==='production').slice(-40).reverse();
+ const n=list.reduce((a,x)=>a+(Math.max(0,Math.floor(+x.n||0))),0);const noCode=list.filter(x=>!String(S.items[x.id].code||'').trim()).length;
+ return `${head('Barcode labels',`${list.length} items · ${n} labels · ${hw.lw} × ${hw.lh} mm, ${hw.cols} across · ${hw.lang==='pdf'?'PDF':hw.lang.toUpperCase()}`,'<button class="btn" type="button" data-go="hardware">Label printer settings</button>')}
+ <div class="card"><div class="bar" style="margin-top:0">
+  <div class="f" style="flex-basis:260px"><label for="lbAdd">Add an item or a whole style</label><input id="lbAdd" list="dl-lblpick" autocomplete="off" placeholder="Style no., item name or BCN"></div>
+  <div class="f"><label for="lbN">Labels each</label><input id="lbN" inputmode="numeric" placeholder="Stock qty" style="width:110px"></div><button class="btn" type="button" id="lbAddB">Add</button>
+  <div class="f" style="flex-basis:280px"><label for="lbBill">Or labels for a purchase / production</label><select id="lbBill"><option value="">Choose a bill</option>${bills.map(v=>`<option value="${v.id}">${esc(VT[v.type].name)} ${esc(v.no)} · ${fmtD(v.date)}${v.party?' · '+esc(lname(v.party)):v.style?' · '+esc(v.style):''}</option>`).join('')}</select></div>
+  ${list.length?'<button class="btn danger" type="button" id="lbClear">Clear list</button>':''}</div></div>
+ ${noCode?`<div class="banner" style="margin-top:12px"><b>${noCode} items have no BCN</b> and print without a barcode. <button class="btn link" type="button" id="lbGive">Give them BCNs now</button></div>`:''}
+ <div class="tw" style="margin-top:12px"><table class="t"><thead><tr><th>Item</th><th>BCN</th><th>Size</th><th>Colour</th><th class="n">MRP</th><th class="n">In stock</th><th class="n">Labels</th><th></th></tr></thead><tbody>
+ ${list.map((x,i)=>{const it=S.items[x.id];return `<tr><td>${esc(it.name)}</td><td class="num" style="text-align:left">${esc(it.code||'—')}</td><td>${esc(it.size)}</td><td>${esc(it.colour)}</td><td class="n">${amt(it.mrp)}</td><td class="n">${inr(stk[it.id]?.qty||0,0)}</td><td class="n"><input class="cell num" data-ln="${i}" inputmode="numeric" value="${esc(x.n)}" style="width:70px"></td><td><button class="btn sm" type="button" data-lrm="${i}" aria-label="Remove">×</button></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">Add items, a style or a bill above.</td></tr>'}</tbody></table></div>
+ ${list.length?`<div class="bar"><button class="btn pri" type="button" id="lbGo">${hw.lang==='pdf'?'Download labels PDF':'Download '+hw.lang.toUpperCase()+' printer file'}</button>${canPrint()?'<button class="btn" type="button" id="lbPrint">Print</button>':''}${hw.lang!=='pdf'?'<button class="btn" type="button" id="lbPdf">PDF instead</button>':''}<span class="hint">Preview of the first label:</span><div style="background:#fff;color:#111;padding:6px;border:1px solid var(--line);border-radius:6px">${labelHTML(S.items[list[0].id],hw)}</div></div>`:''}`},
+ after:(el,p)=>{refreshLists();const list=(p.list||[]).filter(x=>S.items[x.id]);const set=l=>{cur.p={...p,list:l};render()};const stk=stockAt('9999-12-31');
+  {const d=document.getElementById('dl-lblpick')||document.body.appendChild(Object.assign(document.createElement('datalist'),{id:'dl-lblpick'}));const sty=[...new Set(Object.values(S.items).map(i=>i.style).filter(Boolean))].sort();d.innerHTML=sty.map(s=>`<option value="${esc(s)}">Whole style</option>`).join('')+Object.values(S.items).filter(i=>!isFabric(i)).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>`<option value="${esc(i.name)}">${esc(i.code||'')}</option>`).join('')}
+  const merge=adds=>{const l=list.map(x=>({...x}));for(const a of adds){const e=l.find(x=>x.id===a.id);if(e)e.n=(+e.n||0)+a.n;else l.push(a)}set(l)};
+  const add=()=>{const v=$('#lbAdd').value.trim();if(!v)return;const nEach=$('#lbN').value.trim();const cnt=it=>nEach!==''?Math.max(0,Math.floor(+nEach||0)):Math.max(1,Math.floor(stk[it.id]?.qty||0));
+   const it=itemByName(v)||itemByCode(v);if(it){merge([{id:it.id,n:cnt(it)}]);return}
+   const fam=styleFamily(v).sort(itemOrder);if(fam.length){merge(fam.map(i=>({id:i.id,n:cnt(i)})));return}toast('No item, style or BCN “'+v+'”.')};
+  $('#lbAddB').onclick=add;$('#lbAdd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
+  $('#lbBill').onchange=e=>{const v=S.vouchers[e.target.value];if(!v)return;const q={};for(const l of v.lines||[]){const it=S.items[l.item];if(!it||isFabric(it))continue;q[l.item]=(q[l.item]||0)+Math.max(0,Math.round(+l.qty||0))}merge(Object.entries(q).map(([id,n])=>({id,n})))};
+  $('#lbClear')&&($('#lbClear').onclick=()=>set([]));
+  $$('[data-ln]').forEach(i=>i.onchange=()=>{const l=list.map(x=>({...x}));l[+i.dataset.ln].n=Math.max(0,Math.floor(+i.value||0));cur.p={...p,list:l};const n=l.reduce((a,x)=>a+x.n,0);const s=$('main .ph .sub');if(s)s.textContent=s.textContent.replace(/\d+ labels/,n+' labels')});
+  $$('[data-lrm]').forEach(b=>b.onclick=()=>{const l=list.slice();l.splice(+b.dataset.lrm,1);set(l)});
+  $('#lbGive')&&($('#lbGive').onclick=async()=>{const its=list.map(x=>S.items[x.id]).filter(i=>!String(i.code||'').trim()).map(i=>({...i}));await giveBCNs(its,true);for(const it of its)await put('items',it);toast(its.length+' items got a BCN');render()});
+  const flat=()=>{const l=(cur.p.list||[]);const out=[];for(const x of l){const it=S.items[x.id];if(!it)continue;for(let k=0;k<Math.floor(+x.n||0);k++)out.push(it)}return out};
+  const fname='labels-'+todayISO();
+  $('#lbGo')&&($('#lbGo').onclick=()=>outputLabels(flat(),hwCfg(),fname));
+  $('#lbPdf')&&($('#lbPdf').onclick=()=>outputLabels(flat(),{...hwCfg(),lang:'pdf'},fname));
+  $('#lbPrint')&&($('#lbPrint').onclick=()=>outputLabels(flat(),hwCfg(),fname,'print'))}};
+
+/* ---------- create many items at once: one row per item ---------- */
+function bulkColsAll(){return [['code','BCN','',108],['style','Style','dl-styles',104],['name','Item name','',190],['category','Category','dl-cat',120],['gender','For','dl-gender',80],['size','Size','dl-size',74],['colour','Colour','dl-colour',108],['fabric','Fabric','dl-fabric',108],['season','Season','dl-season',96],['unit','Unit','dl-unit',60],
+ ...customParams().map(c=>[c.key,c.label,'dl-'+c.key,108]),['hsn','HSN','dl-hsn',66],['gst','GST %','dl-gst',64],['purRate','Purchase rate','',80,1],['saleRate','Sale rate','',76,1],['mrp','MRP','',70,1],['qty','Qty','',62,1],['reorder','Reorder level','',70,1]]}
+const BULK_SHOW=['code','style','name','category','size','colour','gst','purRate','saleRate','mrp','qty'];
+function bulkShown(){let s=null;try{s=JSON.parse(localStorage.getItem('dj-bulk-cols')||'null')}catch(e){}const all=bulkColsAll();const keys=Array.isArray(s)?s:BULK_SHOW;return all.filter(c=>keys.includes(c[0])||['style','size','colour','qty','mrp','code'].includes(c[0]))}
+function bulkRow(r={},cols=bulkShown()){return `<tr data-row>${cols.map(([k,,dl,w,n])=>`<td><input class="cell${n?' num':''}" data-c="${k}" ${dl?`list="${dl}"`:''} ${n?'inputmode="decimal"':''} autocomplete="off" style="width:${w}px" value="${esc(r[k]??'')}" aria-label="${esc(k)}"></td>`).join('')}<td><button class="btn sm" type="button" data-delrow aria-label="Remove row">×</button></td></tr>`}
+const bulkAutoName=r=>r.style?[r.style,r.colour,r.size].filter(Boolean).join(' - '):[r.category,r.colour,r.size].filter(Boolean).join(' - ');
+VIEWS['bulk-items']={form:true,render:p=>{const cols=bulkShown();const all=bulkColsAll();const rows=p.rows?.length?p.rows:Array.from({length:8},()=>({}));
+ const cv={godown:godowns()[0],gst:'auto',...(p.common||{})};const fld=(k,l,dl,extra='')=>`<div class="f"><label for="bk_${k}">${l}</label><input id="bk_${k}" name="${k}" ${dl?`list="${dl}"`:''} autocomplete="off" value="${esc(cv[k]??'')}" ${extra}></div>`;
+ return `${head('Create items in bulk','Type one item per row, paste rows from Excel, or build rows for a style’s sizes and colours. Blank BCNs are filled in automatically.','<button class="btn" type="button" data-go="hardware">BCN format</button>')}
+ <form id="bkF" class="card" data-save data-enter>
+ <div class="sec-t" style="margin-top:0">Same for every row <span class="muted" style="font-weight:400;font-size:12px">(a value typed in a row wins)</span></div>
+ <div class="form">${fld('category','Category','dl-cat')}${fld('gender','For','dl-gender')}${fld('fabric','Fabric','dl-fabric')}${fld('hsn','HSN','dl-hsn')}<div class="f"><label for="bk_gst">GST %</label>${gstBox('bk_gst','gst',cv.gst??'auto')}</div>${fld('season','Season','dl-season')}
+  <div class="f"><label for="bk_dest">Quantity goes to</label><select id="bk_dest" name="dest"><option value="open">Opening stock</option><option value="purchase" ${cv.dest==='purchase'?'selected':''}>A new purchase bill</option><option value="none" ${cv.dest==='none'?'selected':''}>Nowhere (items only)</option></select></div>
+  ${fld('godown','Godown for opening stock','dl-godown')}</div>
+ <div class="bar"><button class="btn" type="button" id="bkGen">Rows for a style (sizes × colours)</button><details id="bkColsD"><summary class="btn sm" style="list-style:none">Columns</summary><div class="chips" style="margin-top:6px;max-width:720px">${all.map(([k,l])=>`<label class="chk"><input type="checkbox" data-col="${k}" ${cols.some(c=>c[0]===k)?'checked':''} ${['style','size','colour','qty','mrp','code'].includes(k)?'disabled':''}>${esc(l)}</label>`).join('')}</div></details><span class="hint">Tip: copy cells in Excel and paste into any box here.</span></div>
+ <div class="tw"><table class="t lines" id="bkT"><thead><tr>${cols.map(([k,l])=>`<th class="${['purRate','saleRate','mrp','qty','reorder'].includes(k)?'n':''}">${esc(l)} <button class="btn link" type="button" data-fill="${k}" title="Copy the value above into the empty boxes below">↓</button></th>`).join('')}<th></th></tr></thead>
+ <tbody id="bk">${rows.map(r=>bulkRow(r,cols)).join('')}</tbody></table></div>
+ <div class="bar"><button class="btn sm" type="button" data-addrow>Add row</button><button class="btn sm" type="button" id="bkAdd10">Add 10 rows</button><button class="btn sm" type="button" id="bkClear">Clear all</button><span class="hint" id="bkCount"></span></div>
+ <div class="bar"><button class="btn pri" type="submit">Create items <span style="opacity:.7">Ctrl+S</span></button><span class="hint neg" id="bkErr"></span></div>
+ </form>`},
+ after:(el,p)=>{refreshLists();const f=$('#bkF');const cols=()=>bulkShown().map(c=>c[0]);
+  const keep=()=>{const rows=$$('#bk tr[data-row]').map(tr=>Object.fromEntries($$('[data-c]',tr).map(i=>[i.dataset.c,i.value])));const common=Object.fromEntries(new FormData(f));return{rows,common}};
+  const rerender=()=>{const k=keep();cur.p={...p,...k};render();formDirty=true};
+  const count=()=>{const rows=$$('#bk tr[data-row]');let n=0,q=0;for(const tr of rows){const r=Object.fromEntries($$('[data-c]',tr).map(i=>[i.dataset.c,i.value.trim()]));if(Object.entries(r).some(([k,v])=>v&&k!=='gst'))n++;q+=+r.qty||0;
+    const nm=$('[data-c=name]',tr);if(nm)nm.placeholder=Object.entries(r).some(([k,v])=>v&&k!=='name'&&k!=='gst')?(bulkAutoName({...r,category:r.category||$('#bk_category').value.trim()})||''):''}
+   $('#bkCount').textContent=n?`${n} items · ${inr(q,0)} pieces`:''};
+  f.addEventListener('input',count);count();
+  $$('[data-col]').forEach(c=>c.onchange=()=>{const k=keep();const sel=$$('[data-col]').filter(x=>x.checked).map(x=>x.dataset.col);try{localStorage.setItem('dj-bulk-cols',JSON.stringify(sel))}catch(e){}cur.p={...p,...k};render();$('#bkColsD').open=true});
+  const addRows=n=>{const c=bulkShown();$('#bk').insertAdjacentHTML('beforeend',Array.from({length:n},()=>bulkRow({},c)).join(''))};
+  f.addEventListener('click',e=>{if(e.target.closest('[data-addrow]')){addRows(1);$('[data-c]',$$('#bk tr[data-row]').pop()).focus();return}
+   if(e.target.closest('[data-delrow]')){e.target.closest('tr').remove();if(!$$('#bk tr[data-row]').length)addRows(1);count();return}
+   const fl=e.target.closest('[data-fill]');if(fl){const k=fl.dataset.fill;let last='';for(const tr of $$('#bk tr[data-row]')){const i=$(`[data-c="${k}"]`,tr);const any=$$('[data-c]',tr).some(x=>x.value.trim()&&x.dataset.c!==k);if(i.value.trim())last=i.value;else if(last&&any)i.value=last}count();formDirty=true}});
+  $('#bkAdd10').onclick=()=>addRows(10);
+  $('#bkClear').onclick=()=>confirmBox('Clear all rows?','Everything typed in the table will be removed.','Clear',()=>{cur.p={...p,rows:[]};render()});
+  /* Paste a block of cells copied from Excel or Google Sheets. */
+  $('#bk').addEventListener('paste',e=>{const t=e.clipboardData?.getData('text/plain')||'';if(!/[\t\n]/.test(t.trim()))return;e.preventDefault();
+   const grid=t.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(l=>l.split('\t'));const c0=cols().indexOf(e.target.dataset.c);let tr=e.target.closest('tr');
+   for(const r of grid){if(!tr){addRows(1);tr=$$('#bk tr[data-row]').pop()}const ins=$$('[data-c]',tr);r.forEach((v,j)=>{const i=ins[c0+j];if(i)i.value=v.trim()});tr=tr.nextElementSibling}
+   count();formDirty=true;toast(grid.length+' rows pasted')});
+  $('#bkGen').onclick=()=>bulkStyleRows(rows=>{const c=bulkShown();const trs=$$('#bk tr[data-row]');for(const tr of trs)if(!$$('[data-c]',tr).some(i=>i.value.trim()))tr.remove();$('#bk').insertAdjacentHTML('beforeend',rows.map(r=>bulkRow(r,c)).join(''));count();formDirty=true});
+  f.onsubmit=async e=>{e.preventDefault();const err=$('#bkErr');err.textContent='';$$('#bk .cell').forEach(i=>i.style.borderColor='');
+   const cm=Object.fromEntries([...new FormData(f)].map(([k,v])=>[k,String(v).trim()]));const bad=(i,m)=>{if(i)i.style.borderColor='var(--bad)';return m};
+   const errs=[];const out=[];const names=new Set(),codes=new Set();
+   $$('#bk tr[data-row]').forEach((tr,ri)=>{const I=k=>$(`[data-c="${k}"]`,tr);const r=Object.fromEntries($$('[data-c]',tr).map(i=>[i.dataset.c,i.value.trim()]));
+    if(!Object.entries(r).some(([k,v])=>v&&!(k==='gst'&&normGst(v)==='auto')))return;
+    const n=ri+1;const o={};for(const k of ['category','gender','fabric','hsn','season'])o[k]=r[k]||cm[k]||'';
+    Object.assign(o,{style:r.style||'',size:r.size||'',colour:r.colour||'',unit:(r.unit||'PCS').toUpperCase()});for(const c of customParams())o[c.key]=r[c.key]||'';
+    o.name=r.name||bulkAutoName(o);if(!o.name){errs.push(bad(I('name')||I('style'),`Row ${n}: type a style or an item name.`));return}
+    const ln=o.name.toLowerCase();if(names.has(ln)||itemByName(o.name)){errs.push(bad(I('name')||I('style'),`Row ${n}: an item called “${o.name}” already exists.`));return}names.add(ln);
+    const g=normGst(r.gst||cm.gst);if(g===null){errs.push(bad(I('gst'),`Row ${n}: GST must be Auto or a number.`));return}o.gst=g;
+    for(const k of ['purRate','saleRate','mrp','qty','reorder']){const raw=String(r[k]??'').replace(/,/g,'');if(raw===''){o[k]='';continue}const x=+raw;if(!isFinite(x)||x<0){errs.push(bad(I(k),`Row ${n}: ${k==='qty'?'quantity':k==='mrp'?'MRP':'rate'} must be a number.`));return}o[k]=x}
+    o.code=(r.code||'').toUpperCase();if(o.code){const lc=o.code;if(codes.has(lc)||itemByCode(lc)){errs.push(bad(I('code'),`Row ${n}: BCN ${o.code} is already used.`));return}codes.add(lc)}
+    out.push(o)});
+   if(errs.length){err.textContent=errs.slice(0,3).join(' ')+(errs.length>3?` …and ${errs.length-3} more.`:'');return}
+   if(!out.length){err.textContent='Type at least one item.';return}
+   const dest=cm.dest||'open';if(dest==='purchase'&&!out.some(o=>+o.qty>0)){err.textContent='Type a quantity on at least one row for the purchase bill.';return}
+   const btn=$('button[type=submit]',f);btn.disabled=true;btn.textContent='Creating…';
+   const items=out.map(o=>{const it={id:uid('I'),name:o.name,style:o.style,code:o.code,category:o.category,gender:o.gender,size:o.size,colour:o.colour,fabric:o.fabric,season:o.season||'All season',unit:o.unit,ageGroup:ageFromSize(o.size),hsn:o.hsn,gst:o.gst,purRate:o.purRate,saleRate:o.saleRate,mrp:o.mrp,reorder:o.reorder};
+    for(const c of customParams())it[c.key]=o[c.key];if(dest==='open'&&+o.qty>0){it.opQty=+o.qty;it.opRate=o.purRate===''?'':+o.purRate;it.opGodown=cm.godown||godowns()[0];it.opBatch=''}return it});
+   try{await giveBCNs(items);for(const it of items)await put('items',it);await rememberValues(items)}catch(x){btn.disabled=false;btn.textContent='Create items';err.textContent='Saving stopped: '+(x.message||x);return}
+   refreshLists();formDirty=false;const q=Object.fromEntries(out.map((o,i)=>[items[i].id,Math.max(0,Math.round(+o.qty||0))]));
+   toast(items.length+' items created');
+   if(dest==='purchase'){go('vch',{type:'purchase',draft:items.filter(it=>q[it.id]>0).map(it=>({item:it.id,qty:q[it.id],rate:+it.purRate||'',gstSel:it.gst||'auto',godown:godowns()[0]}))},false);return}
+   cur.p={rows:[],common:cm};render();
+   $('main').insertAdjacentHTML('afterbegin',`<div class="banner"><b>${items.length} items created.</b> BCNs ${items.filter(i=>i.code).map(i=>i.code).slice(0,3).join(', ')}${items.length>3?'…':''}. <button class="btn link" type="button" id="bkLbl">Print barcode labels for them</button></div>`);
+   $('#bkLbl').onclick=()=>go('labels',{list:items.map(it=>({id:it.id,n:Math.max(1,q[it.id]||0)}))})}}};
+/* Small window: pick a style's sizes and colours, get one row for each. */
+function bulkStyleRows(onDone){const root=$('#modalRoot');const st={sizes:[],colours:[]};
+ root.innerHTML=`<div class="modal-bg"><div class="modal wide" role="dialog" aria-modal="true"><h3>Rows for a style</h3>
+ <div class="form"><div class="f"><label for="bg_style">Style no.</label><input id="bg_style" list="dl-styles" autocomplete="off"></div><div class="f"><label for="bg_qty">Qty in each</label><input id="bg_qty" inputmode="numeric"></div>
+ <div class="f"><label for="bg_pr">Purchase rate</label><input id="bg_pr" inputmode="decimal"></div><div class="f"><label for="bg_sr">Sale rate</label><input id="bg_sr" inputmode="decimal"></div><div class="f"><label for="bg_mrp">MRP</label><input id="bg_mrp" inputmode="decimal"></div></div>
+ <div class="hint" style="margin:10px 0 4px">Sizes</div><div class="chips" id="bgS"></div><div class="bar" style="margin-top:4px"><input id="bgNS" class="cell" placeholder="Other size" style="width:110px"><button class="btn sm" type="button" id="bgAS">Add size</button></div>
+ <div class="hint" style="margin:6px 0 4px">Colours</div><div class="chips" id="bgC"></div><div class="bar" style="margin-top:4px"><input id="bgNC" class="cell" list="dl-colour" placeholder="Other colour" style="width:150px"><button class="btn sm" type="button" id="bgAC">Add colour</button></div>
+ <div class="bar" style="justify-content:flex-end"><span class="hint" id="bgMsg" style="margin-right:auto"></span><button class="btn" type="button" id="bgNo">Cancel</button><button class="btn pri" type="button" id="bgOk">Add rows</button></div></div></div>`;
+ const draw=()=>{const zs=sortVals('size',[...new Set([...LIST('size'),...st.sizes])]);const cs=[...new Set([...LIST('colour'),...st.colours])];
+  $('#bgS').innerHTML=zs.map(z=>`<button type="button" class="chip ${st.sizes.includes(z)?'on':''}" data-z="${esc(z)}">${esc(z)}</button>`).join('');
+  $('#bgC').innerHTML=cs.map(c=>`<button type="button" class="chip ${st.colours.includes(c)?'on':''}" data-co="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#bgMsg').textContent=st.sizes.length&&st.colours.length?`${st.sizes.length*st.colours.length} rows`:''};
+ const tog=(arr,v)=>{const i=arr.indexOf(v);i<0?arr.push(v):arr.splice(i,1)};
+ root.querySelector('.modal').addEventListener('click',e=>{const z=e.target.closest('[data-z]'),c=e.target.closest('[data-co]');if(z){tog(st.sizes,z.dataset.z);st.sizes=sortVals('size',st.sizes);draw()}if(c){tog(st.colours,c.dataset.co);draw()}});
+ const addV=(inp,arr)=>{for(const v of inp.value.split(',').map(x=>x.trim()).filter(Boolean))if(!arr.includes(v))arr.push(v);inp.value='';st.sizes=sortVals('size',st.sizes);draw()};
+ $('#bgAS').onclick=()=>addV($('#bgNS'),st.sizes);$('#bgAC').onclick=()=>addV($('#bgNC'),st.colours);
+ $('#bg_style').addEventListener('change',()=>{const fam=styleFamily($('#bg_style').value);if(!fam.length)return;for(const i of fam){if(i.size&&!st.sizes.includes(i.size))st.sizes.push(i.size);if(i.colour&&!st.colours.includes(i.colour))st.colours.push(i.colour)}st.sizes=sortVals('size',st.sizes);draw()});
+ $('#bgNo').onclick=()=>root.innerHTML='';
+ $('#bgOk').onclick=()=>{const style=$('#bg_style').value.trim();if(!style){$('#bgMsg').textContent='Type the style no.';$('#bg_style').focus();return}if(!st.sizes.length||!st.colours.length){$('#bgMsg').textContent='Pick at least one size and one colour.';return}
+  const fam=styleFamily(style);const lc=x=>String(x).toLowerCase();const rows=[];
+  for(const c of st.colours)for(const z of st.sizes){if(fam.some(i=>lc(i.colour)===lc(c)&&lc(i.size)===lc(z)))continue;rows.push({style,colour:c,size:z,qty:$('#bg_qty').value.trim(),purRate:$('#bg_pr').value.trim(),saleRate:$('#bg_sr').value.trim(),mrp:$('#bg_mrp').value.trim(),category:fam[0]?.category||'',fabric:fam[0]?.fabric||'',gender:fam[0]?.gender||''})}
+  if(!rows.length){$('#bgMsg').textContent='Every one of these sizes and colours already exists for this style.';return}
+  root.innerHTML='';onDone(rows)};
+ draw();$('#bg_style').focus()}
+
+/* ---------- custom reports: pick what to count, how to group it and what goes across ---------- */
+const RPT_SRC=[['sales','Sales (less sales returns)'],['purchase','Purchases (less purchase returns)'],['stock','Closing stock']];
+const RPT_MEAS={sales:[['qty','Pieces'],['taxable','Taxable value'],['tax','GST'],['amount','Amount with GST'],['rate','Average rate'],['bills','Number of bills']],
+ purchase:[['qty','Pieces'],['taxable','Taxable value'],['tax','GST'],['amount','Amount with GST'],['rate','Average rate'],['bills','Number of bills']],
+ stock:[['qty','Pieces in stock'],['value','Stock value at cost'],['mrpval','Stock value at MRP']]};
+function rptDims(src){const it=[['item','Item'],['code','BCN'],...PARAMSf(),['hsn','HSN'],['unit','Unit']];return src==='stock'?it:[...it,['party','Party'],['city','Party city'],['pstate','Party state'],['month','Month'],['date','Date'],['vno','Bill no.'],['vtype','Voucher type'],['godown','Godown'],['batch','Batch / lot']]}
+const RPT_PRESETS=[['Size-wise sales by style',{src:'sales',r1:'style',col:'size',meas:['qty']}],['Colour × size stock',{src:'stock',r1:'style',r2:'colour',col:'size',meas:['qty']}],['Party-wise style sales',{src:'sales',r1:'party',r2:'style',meas:['qty','amount']}],
+ ['Monthly sales by category',{src:'sales',r1:'category',col:'month',meas:['amount']}],['BCN stock list',{src:'stock',r1:'code',meas:['qty','value','mrpval']}],['Purchases by supplier',{src:'purchase',r1:'party',meas:['qty','taxable','tax','amount']}]];
+function rptRecords(src){
+ if(src==='stock'){const st=stockAt(P.to);return Object.values(S.items).filter(i=>!isFabric(i)&&st[i.id]&&(st[i.id].qty||st[i.id].val)).map(it=>({it,m:{qty:st[it.id].qty,value:st[it.id].qty>0?st[it.id].val:0,mrpval:st[it.id].qty*(+it.mrp||0)}}))}
+ const types=src==='sales'?{sales:1,creditnote:-1}:{purchase:1,debitnote:-1};const out=[];
+ for(const v of vSorted()){if(v.date<P.from||v.date>P.to||!types[v.type])continue;const sg=types[v.type];
+  for(const l of v.lines||[]){const it=S.items[l.item]||{name:l.name};const tax=(+l.cgst||0)+(+l.sgst||0)+(+l.igst||0);out.push({it,v,l,m:{qty:sg*(+l.qty||0),taxable:sg*(+l.taxable||0),tax:sg*tax,amount:sg*((+l.taxable||0)+tax)}})}}
+ return out}
+function rptVal(k,r){const it=r.it||{},v=r.v,l=r.l||{};
+ switch(k){case'item':return it.name||l.name||'';case'code':return it.code||'';case'hsn':return l.hsn||it.hsn||'';case'unit':return it.unit||l.unit||'';
+  case'party':return v?lname(v.party):'';case'city':return v?(L(v.party)?.city||''):'';case'pstate':return v?(STATE_NAME[v.partyState]||''):'';
+  case'month':return v?v.date.slice(0,7):'';case'date':return v?v.date:'';case'vno':return v?v.no:'';case'vtype':return v?VT[v.type]?.name:'';case'godown':return l.godown||'';case'batch':return l.batch||'';
+  default:return it[k]??''}}
+const rptShow=(k,x)=>k==='month'&&x?MON[+x.slice(5,7)-1]+' '+x.slice(0,4):k==='date'&&x?fmtD(x):(x===''||x==null?'(blank)':String(x));
+function rptSortKeys(k,keys){if(k==='size')return sortVals('size',keys);return keys.sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}))}
+function rptRun(c){const recs=rptRecords(c.src).filter(r=>[[c.f1k,c.f1v],[c.f2k,c.f2v]].every(([k,val])=>!k||!String(val||'').trim()||String(rptVal(k,r)).toLowerCase()===String(val).trim().toLowerCase()));
+ const meas=(c.meas||[]).filter(m=>RPT_MEAS[c.src].some(x=>x[0]===m));if(!meas.length)meas.push(RPT_MEAS[c.src][0][0]);
+ const acc=()=>({qty:0,taxable:0,tax:0,amount:0,value:0,mrpval:0,bills:new Set(),cols:{}});const add=(a,r)=>{for(const k in r.m)a[k]+=r.m[k];if(r.v)a.bills.add(r.v.id);if(c.col){const ck=rptVal(c.col,r);a.cols[ck]=(a.cols[ck]||0)+(meas[0]==='bills'?0:(r.m[meas[0]]??0))}};
+ const T=acc(),G={};for(const r of recs){add(T,r);const k1=rptVal(c.r1,r);const g=G[k1]||(G[k1]={a:acc(),sub:{}});add(g.a,r);if(c.r2){const k2=rptVal(c.r2,r);add(g.sub[k2]||(g.sub[k2]=acc()),r)}}
+ const colKeys=c.col?rptSortKeys(c.col,[...new Set(recs.map(r=>rptVal(c.col,r)))]):[];
+ return{recs,meas,T,G,colKeys}}
+function rptMeasVal(m,a){return m==='bills'?a.bills.size:m==='rate'?(a.qty?a.taxable/a.qty:0):a[m]}
+function rptFmt(m,x){return m==='qty'||m==='bills'?inr(x,0):inr(x)}
+VIEWS.reports={render:p=>{const saved=S.company?.reports||[];const c={src:'sales',r1:'style',r2:'',col:'',meas:['qty','amount'],sort:'name',...(p.cfg||{})};if(!RPT_SRC.some(x=>x[0]===c.src))c.src='sales';
+ const dims=rptDims(c.src);if(!dims.some(d=>d[0]===c.r1))c.r1=dims[0][0];const mOpts=RPT_MEAS[c.src];
+ const sel=(id,cur,list,blank)=>`<select id="${id}">${blank?`<option value="">${blank}</option>`:''}${list.map(([k,l])=>`<option value="${k}" ${cur===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+ const R=rptRun(c);const dimL=k=>(dims.find(d=>d[0]===k)||[,k])[1];
+ let rows=Object.entries(R.G);const mv=(a)=>rptMeasVal(R.meas[0],a);
+ if(c.sort==='big')rows.sort((x,y)=>mv(y[1].a)-mv(x[1].a));else{const ks=rptSortKeys(c.r1,rows.map(x=>x[0]));rows.sort((x,y)=>ks.indexOf(x[0])-ks.indexOf(y[0]))}
+ const pivot=!!c.col;const m0=R.meas[0];
+ const cellsFor=a=>pivot?R.colKeys.map(k=>`<td class="n">${a.cols[k]?rptFmt(m0,a.cols[k]):''}</td>`).join('')+`<td class="n"><b>${rptFmt(m0,rptMeasVal(m0,a))}</b></td>`:R.meas.map(m=>`<td class="n">${rptFmt(m,rptMeasVal(m,a))}</td>`).join('');
+ const headCells=pivot?R.colKeys.map(k=>`<th class="n">${esc(rptShow(c.col,k))}</th>`).join('')+`<th class="n">Total ${esc((mOpts.find(x=>x[0]===m0)||[,''])[1].toLowerCase())}</th>`:R.meas.map(m=>`<th class="n">${esc((mOpts.find(x=>x[0]===m)||[,m])[1])}</th>`).join('');
+ const body=rows.map(([k,g])=>{let h=`<tr class="${c.r2?'grp':''}"><td>${esc(rptShow(c.r1,k))}</td>${cellsFor(g.a)}</tr>`;
+  if(c.r2){const sk=Object.keys(g.sub);const ord=c.sort==='big'?sk.sort((x,y)=>mv(g.sub[y])-mv(g.sub[x])):rptSortKeys(c.r2,sk);h+=ord.map(k2=>`<tr class="sub"><td>${esc(rptShow(c.r2,k2))}</td>${cellsFor(g.sub[k2])}</tr>`).join('')}return h}).join('');
+ const vals=k=>k?[...new Set(rptRecords(c.src).map(r=>rptVal(k,r)).filter(x=>x!==''))].slice(0,500):[];
+ return `${head(p.name||'Custom reports',`${RPT_SRC.find(x=>x[0]===c.src)[1]} · ${c.src==='stock'?'as at '+fmtD(P.to):periodSub()} · ${R.recs.length} ${c.src==='stock'?'items':'bill lines'}`,`<button class="btn" type="button" id="rpSave">${p.id?'Save changes':'Save report'}</button>${p.id?'<button class="btn danger" type="button" id="rpDel">Delete</button>':''}${exportBtn('custom-report')}`)}
+ <div class="card"><div class="chips">${RPT_PRESETS.map(([n],i)=>`<button type="button" class="chip" data-preset="${i}">${esc(n)}</button>`).join('')}${saved.map(r=>`<button type="button" class="chip ${p.id===r.id?'on':''}" data-saved="${esc(r.id)}">★ ${esc(r.name)}</button>`).join('')}</div>
+ <div class="bar"><div class="f"><label for="rpSrc">Report on</label>${sel('rpSrc',c.src,RPT_SRC)}</div><div class="f"><label for="rpR1">Rows</label>${sel('rpR1',c.r1,dims)}</div><div class="f"><label for="rpR2">Then by</label>${sel('rpR2',c.r2,dims.filter(d=>d[0]!==c.r1),'Nothing')}</div>
+  <div class="f"><label for="rpCol">Columns across</label>${sel('rpCol',c.col,dims.filter(d=>d[0]!==c.r1&&d[0]!==c.r2),'None')}</div><div class="f"><label for="rpSort">Order</label>${sel('rpSort',c.sort,[['name','By name'],['big','Biggest first']])}</div></div>
+ <div class="chips">${mOpts.map(([k,l])=>`<label class="chk"><input type="checkbox" data-meas="${k}" ${R.meas.includes(k)?'checked':''}>${esc(l)}</label>`).join('')}${pivot?'<span class="hint">With columns across, the first ticked figure is shown.</span>':''}</div>
+ <div class="bar">${[1,2].map(n=>`<div class="f"><label for="rpF${n}k">Only where</label>${sel('rpF'+n+'k',c['f'+n+'k']||'',dims,'Any')}</div><div class="f"><label for="rpF${n}v">is</label><input id="rpF${n}v" list="dl-rpf${n}" autocomplete="off" value="${esc(c['f'+n+'v']||'')}" placeholder="Type or pick"><datalist id="dl-rpf${n}">${vals(c['f'+n+'k']).map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>`).join('')}</div></div>
+ <div class="tw" style="margin-top:12px"><table class="t"><thead><tr><th>${esc(dimL(c.r1))}${c.r2?' / '+esc(dimL(c.r2)):''}</th>${headCells}</tr></thead><tbody>${body||`<tr><td colspan="${2+(pivot?R.colKeys.length:R.meas.length)}" class="empty">Nothing in this period. Change the period at the top or the filters.</td></tr>`}
+ ${rows.length?`<tr class="tot"><td>Total</td>${cellsFor(R.T)}</tr>`:''}</tbody></table></div>`},
+ after:(el,p)=>{const c={src:'sales',r1:'style',r2:'',col:'',meas:['qty','amount'],sort:'name',...(p.cfg||{})};
+  const read=()=>({src:$('#rpSrc').value,r1:$('#rpR1').value,r2:$('#rpR2').value,col:$('#rpCol').value,sort:$('#rpSort').value,meas:$$('[data-meas]').filter(x=>x.checked).map(x=>x.dataset.meas),f1k:$('#rpF1k').value,f1v:$('#rpF1v').value.trim(),f2k:$('#rpF2k').value,f2v:$('#rpF2v').value.trim()});
+  const upd=()=>{const n=read();if(n.src!==c.src){n.meas=RPT_MEAS[n.src].slice(0,2).map(x=>x[0]);n.f1k=n.f2k='';n.f1v=n.f2v=''}cur.p={...p,cfg:n};render()};
+  $$('#rpSrc,#rpR1,#rpR2,#rpCol,#rpSort,#rpF1k,#rpF2k,[data-meas]').forEach(x=>x.onchange=upd);$$('#rpF1v,#rpF2v').forEach(x=>{x.onchange=upd;x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();upd()}}});
+  $$('[data-preset]').forEach(b=>b.onclick=()=>{const [n,cfg]=RPT_PRESETS[+b.dataset.preset];cur.p={cfg:{...cfg},name:n};render()});
+  $$('[data-saved]').forEach(b=>b.onclick=()=>{const r=(S.company.reports||[]).find(x=>x.id===b.dataset.saved);if(r){cur.p={cfg:{...r.cfg},name:r.name,id:r.id};render()}});
+  $('#rpSave').onclick=()=>{const cfg=read();const list=[...(S.company.reports||[])];
+   if(p.id){const i=list.findIndex(x=>x.id===p.id);if(i>=0){list[i]={...list[i],cfg};put('company',{...S.company,reports:list}).then(()=>{toast('Report saved');render()});return}}
+   promptBox('Save this report','Report name',p.name||'e.g. Weekly size-wise sales',async name=>{const r={id:uid('R'),name,cfg};await put('company',{...S.company,reports:[...list,r]});cur.p={cfg,name,id:r.id};toast('Saved. It is listed with a ★ on this screen.');render()})};
+  $('#rpDel')&&($('#rpDel').onclick=()=>confirmBox('Delete this saved report?',(p.name||'')+' will be removed from the list. Your books do not change.','Delete',async()=>{await put('company',{...S.company,reports:(S.company.reports||[]).filter(x=>x.id!==p.id)});cur.p={cfg:p.cfg};render()}))}};
 
 /* ---------- export menu for reports ---------- */
 function tablesAOA(){const out=[];for(const t of $$('main table.t')){for(const tr of t.rows)out.push([...tr.cells].map(c=>{const inp=c.querySelector('input,select');const s=(inp?inp.value:c.innerText).replace(/\s+/g,' ').trim();const n=s.replace(/,/g,'').replace(/ (Dr|Cr)$/,'');return /^-?\d+(\.\d+)?$/.test(n)&&s!==''&&!/^0\d/.test(n)?(/ Cr$/.test(s)?-(+n):+n):s}));out.push([])}return out}
