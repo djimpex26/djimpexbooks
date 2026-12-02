@@ -29,6 +29,17 @@ Every push to `main` builds both apps on GitHub Actions and publishes them under
    ```
 6. Put the **Project URL** and **anon public key** in `src/config.js`, or add them as repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (secrets take priority).
 
+### Forgot password (email code)
+
+The sign-in screen has **Forgot password?**. The person enters their email, receives a code by email, types it in the app and chooses a new password. The code works in every app (Windows, Android, web); the web version also accepts the link in the same email.
+
+One-time setup in the Supabase dashboard:
+
+1. **Authentication → Emails → Reset password**: set the subject to `Your DJ Impex Books password code` and paste `supabase/email-templates/reset-password.html` as the body. The default template only has a link, so without this step the email carries no code.
+2. **Authentication → Emails → SMTP settings**: add your own email sender (for example Gmail with an app password, Zoho Mail, Brevo or Resend). Supabase's built-in sender only delivers to members of your Supabase team and only a few emails an hour, so staff would not receive codes without it.
+3. *(Web version only, for the link)* **Authentication → URL Configuration**: set **Site URL** to the web app's address and add it under **Redirect URLs**.
+4. *(Optional)* **Authentication → Providers → Email**: "Email OTP expiration" sets how long a code stays valid (default 1 hour).
+
 The anon key is designed to be public. Access is protected by the logins and the row-level security rules in `schema.sql`. Never put the `service_role` key in this repository.
 
 ## Moving data from the claude.ai version
