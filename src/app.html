@@ -229,6 +229,8 @@ const VT={
  journal:{name:'Journal',key:'F7',pre:'J'},
  production:{name:'Production',key:'1',pre:'PRD',prod:true,hint:'Fabric (kg) into pieces'}
 };
+/* voucher types shown on the Vouchers screen and the day book; production lives under Manufacturing */
+const VCH_TYPES=Object.entries(VT).filter(([,t])=>!t.prod);
 const r2=n=>Math.round(((+n)||0)*100+Number.EPSILON*100)/100;
 var GST_RULE={limit:2500,lo:5,hi:18};
 function autoGst(unitNet){const r=GST_RULE;return unitNet<=r.limit?r.lo:r.hi}
@@ -641,7 +643,7 @@ VIEWS.home={render:()=>{
  const chart=`<svg class="chart" viewBox="0 0 ${W} ${H+34}" role="img" aria-label="Net sales by month">
   ${[0,.5,1].map(f=>`<line x1="0" x2="${W}" y1="${10+H*(1-f)}" y2="${10+H*(1-f)}" stroke="var(--line)" stroke-width="1"/>`).join('')}
   ${mv.map((v,i)=>{const h=Math.max(0,v)/mx*H;return `<rect x="${i*bw+bw*.22}" y="${10+H-h}" width="${bw*.56}" height="${h}" rx="3" fill="${i===5?'var(--accent)':'var(--muted)'}" opacity="${i===5?1:.45}"/><text x="${i*bw+bw/2}" y="${H+26}" text-anchor="middle" font-size="11" fill="var(--muted)">${MON[+months[i].slice(5)-1]}</text>${v?`<text x="${i*bw+bw/2}" y="${10+H-h-5}" text-anchor="middle" font-size="10.5" fill="var(--ink)" font-family="IBM Plex Mono,monospace">${inr(v/1000,0)}k</text>`:''}`}).join('')}</svg>`;
- const recent=vSorted().slice(-8).reverse();
+ const recent=vSorted().filter(v=>!VT[v.type]?.prod).slice(-8).reverse();
  const sampleN=[...Object.values(S.ledgers),...Object.values(S.items),...Object.values(S.vouchers)].filter(x=>x.sample).length;
  // top styles this month
  const top={};for(const v of Object.values(S.vouchers)){if(v.type!=='sales'||v.date<ms)continue;for(const l of v.lines){const it=S.items[l.item];const k=it?.style||l.name;top[k]=(top[k]||0)+l.qty}}
@@ -673,7 +675,7 @@ function vchTable(list){if(!list.length)return'<div class="card empty">No vouche
 
 /* ---------- voucher types ---------- */
 VIEWS['vch-types']={render:()=>`${head('Vouchers','Pick the kind of entry. The function keys work from any screen.')}
-<div class="vt">${Object.entries(VT).map(([k,t])=>`<button type="button" data-go="vch" data-p='{"type":"${k}"}'><kbd>${t.key}</kbd><b>${t.name}</b><span class="muted">${t.hint||({sales:'GST tax invoice to a customer',purchase:'Supplier bill with input GST',receipt:'Money received from a party',payment:'Money paid to a party or for an expense',journal:'Adjustments, depreciation, provisions'}[k]||'')}</span></button>`).join('')}</div>`};
+<div class="vt">${VCH_TYPES.map(([k,t])=>`<button type="button" data-go="vch" data-p='{"type":"${k}"}'><kbd>${t.key}</kbd><b>${t.name}</b><span class="muted">${t.hint||({sales:'GST tax invoice to a customer',purchase:'Supplier bill with input GST',receipt:'Money received from a party',payment:'Money paid to a party or for an expense',journal:'Adjustments, depreciation, provisions'}[k]||'')}</span></button>`).join('')}</div>`};
 
 /* ---------- voucher form ---------- */
 VIEWS.vch={form:true,render:p=>{
@@ -1108,9 +1110,9 @@ VIEWS.items={render:p=>{const st=stockAt(P.to);const q=(p.q||'').toLowerCase();
  after:(el,p)=>{let t;$('#iq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{cur.p={...p,q:e.target.value};render();const i=$('#iq');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)}}};
 
 /* ---------- day book ---------- */
-VIEWS.daybook={render:p=>{const ty=p.t||'';const list=vSorted().filter(v=>v.date>=P.from&&v.date<=P.to&&(!ty||v.type===ty)).reverse();
+VIEWS.daybook={render:p=>{const ty=p.t||'';const list=vSorted().filter(v=>!VT[v.type]?.prod&&v.date>=P.from&&v.date<=P.to&&(!ty||v.type===ty)).reverse();
  return `${head('Day book',periodSub()+` · ${list.length} vouchers`,exportBtn('day-book'))}
- <div class="chips" style="margin-bottom:12px"><button class="chip ${!ty?'on':''}" type="button" data-ty="">All</button>${Object.entries(VT).map(([k,t])=>`<button type="button" class="chip ${ty===k?'on':''}" data-ty="${k}">${t.name}</button>`).join('')}</div>${vchTable(list)}`},
+ <div class="chips" style="margin-bottom:12px"><button class="chip ${!ty?'on':''}" type="button" data-ty="">All</button>${VCH_TYPES.map(([k,t])=>`<button type="button" class="chip ${ty===k?'on':''}" data-ty="${k}">${t.name}</button>`).join('')}</div>${vchTable(list)}`},
  after:(el,p)=>{$$('[data-ty]').forEach(b=>b.onclick=()=>{cur.p={t:b.dataset.ty};render()})}};
 
 /* ---------- accounting reports ---------- */
