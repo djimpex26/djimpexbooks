@@ -31,7 +31,8 @@ if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
 }
 fs.writeFileSync(path.join(out, 'config.js'), config);
 
-for (const f of fs.readdirSync(src('vendor'))) fs.copyFileSync(src('vendor/' + f), path.join(out, 'vendor', f));
+// Copies the libraries, including vendor/ocr (the free offline bill reader: Tesseract, its language data and pdf.js).
+fs.cpSync(src('vendor'), path.join(out, 'vendor'), { recursive: true });
 if (fs.existsSync(path.join(root, 'assets', 'icon.png'))) fs.copyFileSync(path.join(root, 'assets', 'icon.png'), path.join(out, 'icon.png'));
 
 const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">

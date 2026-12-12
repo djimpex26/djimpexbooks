@@ -31,21 +31,19 @@ Every push to `main` builds both apps on GitHub Actions and publishes them under
 
 The anon key is designed to be public. Access is protected by the logins and the row-level security rules in `schema.sql`. Never put the `service_role` key in this repository.
 
-## AI bill scan (menu key 5)
+## Bill scan (menu key 5)
 
-Scan purchase and sales bills with the phone camera (Document, Black & white or Colour look, rotate, several pages per bill), or add photos and PDFs. The AI reads the supplier or customer, GSTIN, bill number and date, every line with its HSN code, quantity, rate and GST rate, and the bill total. You check the reading, and **Post to ledger** creates the party ledger if it is new (by GSTIN, then by name), posts a purchase, sales, credit note or debit note voucher to it with CGST/SGST or IGST, and stores the scan with the voucher. **Many bills at once** reads a batch of files and posts all bills whose totals tally in one go. A bill already in the books (same party and bill number) is refused.
+Scan purchase and sales bills with the phone camera (Document, Black & white or Colour look, rotate, several pages per bill), or add photos and PDFs. **Read bill** reads the supplier or customer, GSTIN, bill number and date, HSN code, GST rate, taxable value and bill total. Reading is free and works without internet: the app reads the text on the device itself (Tesseract for photos and scanned PDFs, pdf.js for the text of digital PDFs). No API key, no Supabase function and no charge per bill.
+
+Offline reading is less sure than a person, so always check the reading before posting. It is best on printed bills photographed straight in good light, and weakest on handwritten bills. When the bill's GSTIN matches a party ledger already in the books, the party is filled from that ledger. Each bill is read as one line (description, HSN, GST rate and taxable value); add or split lines by hand when a bill has several rates.
+
+You check the reading, and **Post to ledger** creates the party ledger if it is new (by GSTIN, then by name), posts a purchase, sales, credit note or debit note voucher to it with CGST/SGST or IGST, and stores the scan with the voucher when the app is signed in to the cloud. **Many bills at once** reads a batch of files and posts all bills whose totals tally in one go. A bill already in the books (same party and bill number) is refused.
 
 Lines of a scanned bill do not need a stock item: they keep the bill's own description, HSN, unit and GST rate. Link a stock item on a line when the goods should also enter stock.
 
 **Party-wise bills** (menu key 6) lists every bill line by party ledger with HSN, quantity, rate, GST %, taxable value, CGST, SGST, IGST and amount, with a GST-rate summary. It exports to Excel like every other report.
 
-To switch AI scan on, once:
-
-1. Run `supabase/schema.sql` again (it adds the private `bill_files` table that keeps the scans).
-2. Deploy the reader: `supabase functions deploy scan-bill` (code in `supabase/functions/scan-bill`).
-3. In Supabase, **Edge Functions → Secrets**, add `ANTHROPIC_API_KEY` with a key from console.anthropic.com.
-
-Only logins listed in `app_users` can use the reader.
+To keep the scans with the vouchers in the cloud, run `supabase/schema.sql` again once (it adds the private `bill_files` table). The reader files live in `src/vendor/ocr` (see the README there).
 
 ## Moving data from the claude.ai version
 
