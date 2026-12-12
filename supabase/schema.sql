@@ -82,5 +82,4 @@ create policy "members read bill files" on public.bill_files for select to authe
 create policy "members add bill files"  on public.bill_files for insert to authenticated with check (public.is_app_user());
 create policy "members edit bill files" on public.bill_files for update to authenticated using (public.is_app_user()) with check (public.is_app_user());
 
--- The AI reading runs in the Edge Function supabase/functions/scan-bill. Deploy it and add the
--- ANTHROPIC_API_KEY secret (Supabase > Edge Functions > Secrets) to switch AI scan on.
+-- Bills are read on the device itself (free, offline), so no Edge Function or API key is needed.
