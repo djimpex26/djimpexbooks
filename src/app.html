@@ -1042,7 +1042,7 @@ function ocrBytes(url){return new Promise((ok,no)=>{const x=new XMLHttpRequest()
 function ocrScript(src){return new Promise((ok,no)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('The bill reader could not be loaded.'));document.head.appendChild(t)})}
 function ocrWorker(){return OCR.wp||(OCR.wp=(async()=>{
  if(!window.Tesseract)await ocrScript('vendor/ocr/tesseract.min.js');
- const data=await ocrBytes(ocrUrl('vendor/ocr/lang/eng.traineddata.gz'));
+ const data=await ocrBytes(ocrUrl('vendor/ocr/lang/eng-traineddata.bin'));
  const w=await Tesseract.createWorker([{code:'eng',data}],1,{workerPath:ocrUrl('vendor/ocr/worker.min.js'),corePath:ocrUrl('vendor/ocr/core/'),workerBlobURL:false,cacheMethod:'none',
   logger:m=>{if(OCR.onLog)OCR.onLog(m)},errorHandler:e=>console.warn('OCR',e)});
  await w.setParameters({preserve_interword_spaces:'1'});return w})().catch(e=>{OCR.wp=null;throw e}))}
