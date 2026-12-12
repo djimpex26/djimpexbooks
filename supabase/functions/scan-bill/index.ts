@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
   if (!files.length) return json({ error: "No pages were sent." }, 400);
   if (files.length > 20) return json({ error: "Send at most 20 pages for one bill." }, 400);
 
-  const content: Anthropic.ContentBlockParam[] = [];
+  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
   for (const f of files) {
     if (f.type === "application/pdf") {
       content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: f.data! } });
@@ -124,14 +124,15 @@ Deno.serve(async (req) => {
 
   const client = new Anthropic({ apiKey: key });
   try {
-    // Claude Haiku 5.5: the lowest-cost model, a few paise per bill.
-    const msg = await client.messages.create({
-      model: "claude-haiku-5-5",
+    const msg = await client.beta.messages.create({
+      model: "claude-opus-5-5",
       max_tokens: 16000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
       system: SYSTEM,
       output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content }],
-    } as Anthropic.MessageCreateParamsNonStreaming);
+    } as Anthropic.Beta.MessageCreateParamsNonStreaming);
     if (msg.stop_reason === "refusal") return json({ error: "The AI declined to read this file." }, 422);
     if (msg.stop_reason === "max_tokens") return json({ error: "The bill was too long to read in one go. Scan fewer pages." }, 422);
     const text = msg.content.find((b) => b.type === "text");
