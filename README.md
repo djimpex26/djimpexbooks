@@ -49,12 +49,14 @@ On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Vouche
 
 The website is the same app with the same login and data. It runs free on Cloudflare Workers, whose terms allow business use (Vercel's free plan is for personal, non-commercial use only).
 
-One-time setup, by whoever can manage this repository on GitHub:
+The website is private: Cloudflare Access asks for an email code before the page opens, and only the emails on its list get in. After that comes the normal Books sign-in.
 
-1. Sign up free at dash.cloudflare.com (no card needed).
-2. **Workers & Pages → Create → Import a repository**: connect GitHub and choose `djimpexbooks`.
-3. Set **Build command** to `npm run build:www` and **Deploy command** to `npx wrangler deploy`. Under build variables add `ELECTRON_SKIP_BINARY_DOWNLOAD` = `1` so the build is quick. Deploy.
-4. The site opens at `https://djimpex-books.<your-account>.workers.dev`. Every push to `main` updates it.
+One-time setup:
+
+1. In Cloudflare, **Workers & Pages → Create → Import a repository**: connect GitHub and choose `djimpexbooks`. Every push to `main` then updates the website; the build settings are in `wrangler.jsonc`.
+2. Open the project's **Access** tab, choose **Protect this Worker behind Access → All traffic**, and allow only the users' emails. Do this before sharing the address, and check in a private window that the email question appears.
+
+To add or remove a person, change the emails in that Access policy as well as their Books login.
 
 - **iPhone / iPad:** open the address in Safari, then **Share → Add to Home Screen**.
 - **Windows:** open it in Edge or Chrome and choose **Install app** in the address bar.

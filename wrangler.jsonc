@@ -1,7 +1,12 @@
 // Cloudflare settings for the website version (free plan). See "Website" in README.md.
 {
-  "name": "djimpex-books",
+  "name": "djimpexbooks",
   "main": "cloud/worker.js",
+  // Builds the website before each deployment, so nothing has to be typed into Cloudflare's build settings.
+  "build": { "command": "npm run build:www" },
+  "workers_dev": true,
+  // No extra addresses for test versions: only the locked main address exists.
+  "preview_urls": false,
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./www", "binding": "ASSETS" },
   // Every 4 hours, so the free database is not paused for lack of use.
