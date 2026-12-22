@@ -27,7 +27,6 @@ app = app.replace("'__APP_BUILD__'", JSON.stringify(build));
 
 // The assistant (chat and checks on the books) lives in its own files, loaded after the main script.
 for (const f of ['checks.js', 'assistant.js']) fs.copyFileSync(src(f), path.join(out, f));
-app += '\n<script src="checks.js"></script>\n<script src="assistant.js"></script>';
 
 // Cloud settings: environment variables win (CI), else src/config.js.
 let config = fs.readFileSync(src('config.js'), 'utf8');
@@ -36,6 +35,8 @@ if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
 }
 fs.writeFileSync(path.join(out, 'config.js'), config);
 for (const f of ['gateway.css', 'gateway.js']) fs.copyFileSync(src(f), path.join(out, f));
+
+fs.copyFileSync(src('mailbills.js'), path.join(out, 'mailbills.js'));
 
 // Copies the libraries, including vendor/ocr (the free offline bill reader: Tesseract, its language data and pdf.js).
 fs.cpSync(src('vendor'), path.join(out, 'vendor'), { recursive: true });
@@ -64,6 +65,9 @@ const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <script src="pwa.js"></script>
 </head><body>
 ${app}
+<script src="mailbills.js"></script>
+<script src="checks.js"></script>
+<script src="assistant.js"></script>
 </body></html>`;
 fs.writeFileSync(path.join(out, 'index.html'), doc);
 

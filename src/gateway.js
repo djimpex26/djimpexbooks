@@ -41,7 +41,7 @@ addMenu('Inventory reports',[['','Style profit','margin']]);
 const GATE={
  '':['Gateway of Books',[
   ['Masters',[['Create','>create'],['Alter','>alter'],['Chart of accounts','coa']]],
-  ['Transactions',[['Vouchers','vch-types'],['Day book','daybook'],['Bill scan','scan']]],
+  ['Transactions',[['Vouchers','vch-types'],['Day book','daybook'],['Bill scan','scan'],['Mail bills','mailbills']]],
   ['Banking and GST',[['Bank reconciliation','brs'],['GST returns','>gst']]],
   ['Reports',[['Dashboard','dash'],['Balance sheet','bs'],['Profit & loss','pl'],['Stock summary','stock'],['Display more reports','>reports']]],
   ['Company',[['Manufacturing','>make'],['Import, export & backup','backup'],['Company and settings','>company']]]]],

@@ -3,4 +3,5 @@ www/
 dist/
 android/
 .DS_Store
+dist-robot/
 .wrangler/

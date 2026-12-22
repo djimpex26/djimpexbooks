@@ -1,7 +1,8 @@
 // Rules in src/checks.js. Run with: npm test
-const test = require('node:test');
-const assert = require('node:assert');
-const C = require('../src/checks.js');
+import test from 'node:test';
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
+const C = createRequire(import.meta.url)('../src/checks.js');
 
 const G1 = '24AAACC1206D1ZM';
 function checkDigit(g14) { // builds a valid GSTIN from its first 14 characters
