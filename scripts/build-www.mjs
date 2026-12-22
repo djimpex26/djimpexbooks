@@ -31,6 +31,7 @@ if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
   config = `window.DJ_CLOUD=${JSON.stringify({ url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY, company: process.env.DJ_COMPANY || 'main' })};\n`;
 }
 fs.writeFileSync(path.join(out, 'config.js'), config);
+for (const f of ['gateway.css', 'gateway.js']) fs.copyFileSync(src(f), path.join(out, f));
 
 // Copies the libraries, including vendor/ocr (the free offline bill reader: Tesseract, its language data and pdf.js).
 fs.cpSync(src('vendor'), path.join(out, 'vendor'), { recursive: true });

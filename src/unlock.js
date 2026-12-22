@@ -67,7 +67,7 @@ const Unlock = (() => {
   }
 
   /* ---------- lock screen ---------- */
-  const behind = () => [...document.querySelectorAll('header.top,.shell,#modalRoot')];
+  const behind = () => [...document.querySelectorAll('header.top,.shell,#bnav,#modalRoot')];
   function show() {
     const c = cfg();
     if (!c) return Promise.resolve();

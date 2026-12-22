@@ -31,6 +31,20 @@ Every push to `main` builds both apps on GitHub Actions and publishes them under
 
 The anon key is designed to be public. Access is protected by the logins and the row-level security rules in `schema.sql`. Never put the `service_role` key in this repository.
 
+## Finding your way around
+
+The app opens on the **Gateway**: today's position on the left, the menu on the right. Arrow keys move, Enter opens, Esc goes back, and a letter beside a menu line opens it from anywhere. In any report, arrow to a line and press Enter to drill down to the ledger or voucher.
+
+| Key | Does |
+| --- | --- |
+| Alt+G or Ctrl+G | Go to any report, party, item or bill number |
+| F2 | Change the period |
+| F4 to F9, Ctrl+F8, Ctrl+F9 | New contra, payment, receipt, journal, sale, purchase, credit note, debit note |
+| F10 / F12 | Vouchers / Settings |
+| Alt+P / Alt+E | Print / export the report on screen |
+
+On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Voucher, Go to, Menu. This layout, the dashboard and the business reports (payments and collections due, cash flow, ratio analysis, purchase analysis, style profit) live in `src/gateway.js` and `src/gateway.css`. A screen added to `MENU` in `app.html` appears on the Gateway and in Go to by itself.
+
 ## Website (iPhone, Windows, Mac, any browser)
 
 The website is the same app with the same login and data. It runs free on Cloudflare Workers, whose terms allow business use (Vercel's free plan is for personal, non-commercial use only).
