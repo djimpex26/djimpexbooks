@@ -33,6 +33,8 @@ if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
 fs.writeFileSync(path.join(out, 'config.js'), config);
 for (const f of ['gateway.css', 'gateway.js']) fs.copyFileSync(src(f), path.join(out, f));
 
+fs.copyFileSync(src('mailbills.js'), path.join(out, 'mailbills.js'));
+
 // Copies the libraries, including vendor/ocr (the free offline bill reader: Tesseract, its language data and pdf.js).
 fs.cpSync(src('vendor'), path.join(out, 'vendor'), { recursive: true });
 if (fs.existsSync(path.join(root, 'assets', 'icon.png'))) fs.copyFileSync(path.join(root, 'assets', 'icon.png'), path.join(out, 'icon.png'));
@@ -60,6 +62,7 @@ const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <script src="pwa.js"></script>
 </head><body>
 ${app}
+<script src="mailbills.js"></script>
 </body></html>`;
 fs.writeFileSync(path.join(out, 'index.html'), doc);
 

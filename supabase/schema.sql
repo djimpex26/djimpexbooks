@@ -83,3 +83,6 @@ create policy "members add bill files"  on public.bill_files for insert to authe
 create policy "members edit bill files" on public.bill_files for update to authenticated using (public.is_app_user()) with check (public.is_app_user());
 
 -- Bills are read on the device itself (free, offline), so no Edge Function or API key is needed.
+
+-- Scans and mail bills: access for signed-in users (row-level security above still decides who gets in).
+grant select, insert, update on public.bill_files to authenticated;
