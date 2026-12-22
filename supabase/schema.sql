@@ -53,6 +53,14 @@ create policy "members add records"  on public.records for insert to authenticat
 create policy "members edit records" on public.records for update to authenticated using (public.is_app_user()) with check (public.is_app_user());
 -- No delete policy: deletions are kept as deleted = true so every device learns about them.
 
+-- Table access for signed-in users. Newer Supabase projects do not grant this
+-- automatically; without it every sync fails with "permission denied for table".
+-- Row-level security above still decides which rows each login can touch.
+grant usage on schema public to authenticated;
+grant select, insert, update on public.records to authenticated;
+grant select on public.app_users to authenticated;
+grant execute on function public.is_app_user() to authenticated;
+
 -- Live updates between devices.
 do $$ begin
   alter publication supabase_realtime add table public.records;
