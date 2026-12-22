@@ -298,12 +298,14 @@ const css=document.createElement('style');css.textContent=`.as-log{display:flex;
 .as-msg .tw{margin:8px 0}.as-msg .btn.sm{margin:4px 6px 0 0}.as-chips .chip{padding:6px 12px;font-size:13px}
 .as-find{border-top:1px solid var(--line);padding:10px 0}.as-find .muted{margin-top:3px}.as-entry{margin-top:8px}.as-entry .form{margin-top:10px}
 .as-in{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg)}
-.as-in input{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:11px 12px;font-size:16px}.as-in input:focus{border-color:var(--accent);outline:none}.as-in .btn{padding:0 18px}`;
+.as-in input{flex:1;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:11px 12px;font-size:16px}.as-in input:focus{border-color:var(--accent);outline:none}.as-in .btn{padding:0 18px}
+@media (max-width:860px){.as-in{bottom:calc(58px + env(safe-area-inset-bottom,0px))}.as-msg{scroll-margin-bottom:140px}}`;
 document.head.appendChild(css);
 
 /* Menu entry (key 7) and a button in the top strip, so the assistant opens from any screen. */
 if(typeof MENU!=='undefined'){const used=new Set(MENU.flatMap(s=>s.items.map(i=>i[0])));const key=['7','8','9','0'].find(k=>!used.has(k))||'';(MENU[0].items).push([key,'Ask your books','assistant'])}
-const bar=$('.top .status');if(bar){const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent='Ask';b.title='Ask your books';b.onclick=()=>{if(S.ready&&S.company&&cur.view!=='assistant')go('assistant')};bar.prepend(b)}
+if(typeof GATE!=='undefined'){const g=GATE[''][1].find(x=>x[0]==='Reports');if(g)g[1].unshift(['Ask your books','assistant'])}
+const bar=$('.top .status');if(bar){const b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent='Ask';b.title='Ask your books';b.onclick=()=>{if(S.ready&&S.company&&cur.view!=='assistant')(typeof safeGo==='function'?safeGo:go)('assistant')};bar.prepend(b)}
 window.DJAsk={answer,understand,submit};
 if(S.ready&&S.company){if(location.hash==='#assistant')cur.view='assistant';if(!VIEWS[cur.view]?.form||cur.view==='assistant')render()}else if(location.hash==='#assistant')cur.view='assistant';
 })();
