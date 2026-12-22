@@ -24,6 +24,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm ci
+      - name: Check the bill mail robot
+        run: npm test
       - name: Build web files
         run: npm run build:www
         env:

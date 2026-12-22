@@ -424,7 +424,7 @@ async function flush(){if(flushing||!CLOUD.outbox.length||!navigator.onLine||!CL
    CLOUD.outbox=CLOUD.outbox.filter(o=>!batch.includes(o));await IDB.set('outbox',CLOUD.outbox).catch(()=>{})}}
  catch(e){console.warn('sync failed',e);if(/row-level security|permission/i.test(e?.message||''))toast('Sync refused: this login has not been given access yet.')}
  flushing=false;setStoreLabel()}
-async function cloudSignOut(){if(CLOUD.outbox.length){toast(`${CLOUD.outbox.length} changes have not synced yet. Connect to the internet first.`);return}await CLOUD.sb.auth.signOut();await IDB.set('state',null);location.reload()}
+async function cloudSignOut(){if(CLOUD.outbox.length){toast(`${CLOUD.outbox.length} changes have not synced yet. Connect to the internet first.`);return}await CLOUD.sb.auth.signOut({scope:'local'});await IDB.set('state',null);location.reload()}
 function blobToB64(b){return new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.readAsDataURL(b)})}
 async function nativeSave(filename,data){
  const ext=filename.split('.').pop();const mime={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',html:'text/html',csv:'text/csv',json:'application/json'}[ext]||'application/octet-stream';
