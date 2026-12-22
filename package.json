@@ -11,14 +11,12 @@
     "test": "node --test test/*.test.mjs",
     "desktop": "npm run build:www && electron .",
     "dist:win": "npm run build:www && electron-builder --win --publish never",
-    "android:sync": "npm run build:www && npx cap sync android",
-    "ios:sync": "npm run build:www && npx cap sync ios"
+    "android:sync": "npm run build:www && npx cap sync android"
   },
   "devDependencies": {
     "@capacitor/android": "6.2.0",
     "@capacitor/assets": "3.0.5",
     "@capacitor/cli": "6.2.0",
-    "@capacitor/ios": "6.2.0",
     "electron": "31.7.7",
     "electron-builder": "24.13.3"
   },

@@ -5,4 +5,3 @@ android/
 .DS_Store
 dist-robot/
 .wrangler/
-ios/
