@@ -187,6 +187,6 @@ const Unlock = (() => {
   return {
     /* Called with the saved login when the app opens: resolves once unlocked, before any figures are shown. */
     gate(user) { uid = user.id; if (!CLOUD.user) CLOUD.user = user; return show(); },
-    card: () => CLOUD.sb && CLOUD.user && window.crypto?.subtle ? `<div class="card" id="unlockCard" style="margin-top:14px">${cardInner()}</div>` : '',
+    card: () => CLOUD.sb && CLOUD.user && window.crypto?.subtle ? `<div class="card" id="unlockCard" style="margin:14px 0">${cardInner()}</div>` : '',
   };
 })();

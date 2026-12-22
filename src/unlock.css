@@ -14,3 +14,6 @@
 #lock .lk{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;padding:8px}
 /* iPhones zoom the page when a field's text is under 16px. */
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}
+/* Sign-in screen: only the form, without the period, menu and Back controls that need open books. */
+body:has(#loginF) :is(.top .period,.top .menu-btn,.gw,[data-back]){display:none}
+body:has(#loginF) .shell{display:block}
