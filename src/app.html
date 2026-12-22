@@ -391,7 +391,8 @@ async function initCloud(){
  CLOUD.sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true}});setStoreLabel();
  let session=null;try{session=(await CLOUD.sb.auth.getSession()).data.session}catch(e){}
  const cached=await IDB.get('state').catch(()=>null);
- if(!session){if(cached&&cached.user&&!navigator.onLine){CLOUD.user={id:cached.user,email:''};return startCloud(CLOUD.user)}return showLogin()}
+ if(!session){if(cached&&cached.user&&!navigator.onLine){CLOUD.user={id:cached.user,email:''};await Unlock.gate(CLOUD.user);return startCloud(CLOUD.user)}return showLogin()}
+ await Unlock.gate(session.user);
  return startCloud(session.user)}
 function showLogin(msg){S.ready=false;$('#gw').innerHTML='';setStoreLabel();document.dispatchEvent(new Event('dj:render'));
  $('#main').innerHTML=`<div style="max-width:420px;margin:40px auto">${head('Sign in','Use the email and password your administrator created for you.')}
@@ -435,6 +436,7 @@ async function nativeSave(filename,data){
  const blob=data instanceof Blob?data:new Blob([data],{type:mime});
  const Cap=window.Capacitor;
  if(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()){try{const {Filesystem,Share}=Cap.Plugins;const w=await Filesystem.writeFile({path:filename,data:await blobToB64(blob),directory:'CACHE'});await Share.share({title:filename,url:w.uri,dialogTitle:'Save or send '+filename});return true}catch(e){if(!/cancel/i.test(e?.message||''))toast('Could not share the file: '+(e.message||e));return false}}
+ if(window.webShareFile&&await webShareFile(filename,blob))return true;
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Saved '+filename);return true}
 const canPrint=()=>!(window.claude&&typeof claude.use==='function')&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 
@@ -1864,6 +1866,7 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
  <div class="card"><div class="sec-t" style="margin-top:0">Theme on this device</div>
  <div class="chips" role="radiogroup" aria-label="Theme">${THEMES.map(([k,l])=>`<label class="chk"><input type="radio" name="appTheme" value="${k}" ${themeGet()===k?'checked':''}>${l}</label>`).join('')}</div>
  <p class="hint">System default follows the light or dark setting of this phone or computer. Each device keeps its own choice.</p></div>
+ ${Unlock.card()}
  <form id="stf" class="card" data-save>
  <div class="sec-t" style="margin-top:0">Dropdown lists</div>
  <p class="hint">One value per line. These are the choices offered when you create items and enter bills. A new value typed on an item is added here automatically.</p>

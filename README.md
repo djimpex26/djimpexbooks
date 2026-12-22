@@ -45,6 +45,35 @@ The app opens on the **Gateway**: today's position on the left, the menu on the 
 
 On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Voucher, Go to, Menu. This layout, the dashboard and the business reports (payments and collections due, cash flow, ratio analysis, purchase analysis, style profit) live in `src/gateway.js` and `src/gateway.css`. A screen added to `MENU` in `app.html` appears on the Gateway and in Go to by itself.
 
+## Website (iPhone, Windows, Mac, any browser)
+
+The website is the same app with the same login and data. It runs free on Cloudflare Workers, whose terms allow business use (Vercel's free plan is for personal, non-commercial use only).
+
+One-time setup, by whoever can manage this repository on GitHub:
+
+1. Sign up free at dash.cloudflare.com (no card needed).
+2. **Workers & Pages → Create → Import a repository**: connect GitHub and choose `djimpexbooks`.
+3. Set **Build command** to `npm run build:www` and **Deploy command** to `npx wrangler deploy`. Under build variables add `ELECTRON_SKIP_BINARY_DOWNLOAD` = `1` so the build is quick. Deploy.
+4. The site opens at `https://djimpex-books.<your-account>.workers.dev`. Every push to `main` updates it.
+
+- **iPhone / iPad:** open the address in Safari, then **Share → Add to Home Screen**.
+- **Windows:** open it in Edge or Chrome and choose **Install app** in the address bar.
+
+After the first visit it also opens without internet; entries made offline are sent when the connection is back.
+
+`wrangler.jsonc` also runs `cloud/worker.js` every 4 hours to make one small database request, because Supabase pauses free projects after about a week of low use. `src/web/_headers` lists the only servers the website may contact. **A new outside service called from the page must be added to `connect-src` there**, or browsers will block it on the website.
+
+### Quick unlock (PIN, fingerprint, face)
+
+**Settings → Quick unlock on this device.** The PIN works everywhere. Fingerprint / face works in the Android app and on the website (Face ID / Touch ID, Windows Hello, Android). The Windows `.exe` has the PIN only; for Windows Hello, use the website installed from Edge or Chrome. Five wrong PINs sign the device out. It is a screen lock for this device, not a replacement for the password.
+
+### What is encrypted
+
+- Traffic is HTTPS only. Supabase encrypts stored data on its disks (AES-256).
+- This is not end-to-end encryption: whoever controls the Supabase account can read the data. Protect that login with a strong password and two-step verification.
+- Each signed-in device keeps a copy of the books for offline use, protected by the device's own lock and encryption. Sign out on shared computers.
+- The free Supabase plan has no automatic backups. Download a backup regularly from **Import, export & backup**.
+
 ## Bill scan (menu key 5)
 
 Scan purchase and sales bills with the phone camera (Document, Black & white or Colour look, rotate, several pages per bill), or add photos and PDFs. **Read bill** reads the supplier or customer, GSTIN, bill number and date, HSN code, GST rate, taxable value and bill total. Reading is free and works without internet: the app reads the text on the device itself (Tesseract for photos and scanned PDFs, pdf.js for the text of digital PDFs). No API key, no Supabase function and no charge per bill.
