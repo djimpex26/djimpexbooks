@@ -1,0 +1,58 @@
+name: iPhone app
+
+# Builds the iPhone app, opens it on a simulated iPhone and checks that the sign-in screen and quick unlock work there.
+# Putting it on real iPhones needs signing with a paid Apple Developer account; see "iPhone" in README.md.
+on:
+  pull_request:
+    paths: ['.github/workflows/ios.yml', 'scripts/ios-*', 'package-lock.json', 'src/unlock.js', 'scripts/build-www.mjs']
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build web files
+        run: npm run build:www
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      - run: npx cap add ios
+      - name: App icon
+        run: npx capacitor-assets generate --ios --iconBackgroundColor '#fff6f2' --splashBackgroundColor '#fff6f2'
+      - name: Explain Face ID, camera and Files to the iPhone
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSFaceIDUsageDescription string 'Unlock DJ Impex Books with Face ID'" $P
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Photograph bills to read them into the books'" $P
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Choose photos of bills to read into the books'" $P
+      - name: Add the start-up check (simulator build only)
+        run: node scripts/ios-check.mjs
+      - run: npx cap sync ios
+      - name: Build for the iPhone simulator
+        working-directory: ios/App
+        run: set -o pipefail; xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Open it on a simulated iPhone
+        run: |
+          ID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;console.log(Object.values(d).flat().find(x=>x.name.startsWith('iPhone')).udid)")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch --console-pty "$ID" com.djimpex.books > app.log 2>&1 &
+          for i in $(seq 90); do grep -q 'IOS-CHECK' app.log && break; sleep 2; done
+          xcrun simctl io "$ID" screenshot iphone.png
+          LINE=$(grep -o 'IOS-CHECK.*' app.log | head -1); echo "::notice title=iPhone check::${LINE:-no answer from the app}"
+          case "$LINE" in *'"ok":true'*) ;; *) tail -40 app.log; exit 1;; esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshot
+          path: iphone.png
+          if-no-files-found: ignore

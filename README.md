@@ -45,6 +45,12 @@ The app opens on the **Gateway**: today's position on the left, the menu on the 
 
 On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Voucher, Go to, Menu. This layout, the dashboard and the business reports (payments and collections due, cash flow, ratio analysis, purchase analysis, style profit) live in `src/gateway.js` and `src/gateway.css`. A screen added to `MENU` in `app.html` appears on the Gateway and in Go to by itself.
 
+## iPhone
+
+`npx cap add ios` followed by `npm run ios:sync` makes the native iPhone app from the same screens, with Face ID / Touch ID. The **iPhone app** workflow builds it and opens it on a simulated iPhone.
+
+Apple only lets an app stay on real iPhones when it is signed with a paid Apple Developer account. A free Apple account needs a Mac and a reinstall every 7 days. The website, added to the Home Screen, is the free alternative.
+
 ## Website (iPhone, Windows, Mac, any browser)
 
 The website is the same app with the same login and data. It runs free on Cloudflare Workers, whose terms allow business use (Vercel's free plan is for personal, non-commercial use only).
