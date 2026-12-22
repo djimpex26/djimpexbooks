@@ -45,16 +45,16 @@ const GATE={
   ['Banking and GST',[['Bank reconciliation','brs'],['GST returns','>gst']]],
   ['Reports',[['Dashboard','dash'],['Balance sheet','bs'],['Profit & loss','pl'],['Stock summary','stock'],['Display more reports','>reports']]],
   ['Company',[['Manufacturing','>make'],['Import, export & backup','backup'],['Company and settings','>company']]]]],
- create:['Create',[['',[['Ledger','ledger-form'],['Stock item','item-form'],['Style (size × colour)','variants'],['Fabric','fabrics']]]]],
+ create:['Create',[['',[['Ledger','ledger-form'],['Stock item','item-form'],['Style (size × colour)','variants'],['Items in bulk','bulk-items'],['Fabric','fabrics']]]]],
  alter:['Alter',[['',[['Ledgers','ledgers'],['Stock items','items'],['Styles (size × colour)','variants'],['Fabrics','fabrics']]]]],
  gst:['GST returns',[['',[['GSTR-1','gstr1'],['GSTR-3B','gstr3b'],['Party-wise bills (HSN & GST)','pbills']]]]],
  make:['Manufacturing',[['',[['Fabrics (kg)','fabrics'],['Production entry','prod'],['Production report','prodreg'],['Fabric calculator','fabcalc']]]]],
- company:['Company and settings',[['',[['Company & GST setup','company'],['Settings','settings']]]]],
+ company:['Company and settings',[['',[['Company & GST setup','company'],['Settings','settings'],['Hardware & barcodes','hardware']]]]],
  reports:['Display more reports',[
   ['Accounts',[['Trial balance','tb'],['Ledger','lstmt'],['Cash flow','cashflow'],['Ratio analysis','ratio']]],
   ['Sales and purchases',[['Sales register','sreg'],['Purchase register','preg'],['Purchase analysis','buys'],['Party-wise bills (HSN & GST)','pbills']]],
   ['Outstandings',[['Receivables','outstanding',{kind:'r'}],['Payables','outstanding',{kind:'p'}],['Payments due','due',{kind:'p'}],['Collections due','due',{kind:'r'}]]],
-  ['Inventory',[['Style profit','margin'],['Parameter matrix','matrix'],['Reorder alerts','reorder'],['Godown & batch','godown'],['Production report','prodreg']]]]]};
+  ['Inventory',[['Custom reports','reports'],['Barcode labels','labels'],['Style profit','margin'],['Parameter matrix','matrix'],['Reorder alerts','reorder'],['Godown & batch','godown'],['Production report','prodreg']]]]]};
 const keyOf=v=>{for(const s of MENU)for(const[k,,x]of s.items)if(x===v)return k;return ''};
 /* Screens added to the menu elsewhere still appear on the gateway */
 function gateSections(id){const secs=(GATE[id]||GATE[''])[1];if(id!=='reports')return secs;
@@ -252,7 +252,7 @@ function periodBox(){if(!S.ready||!S.company)return;const t=todayISO();const y=+
 function gotoIndex(){const out=[];const add=(g,t,s,view,p)=>out.push({g,t,s:s||'',view,p:p||{},q:(t+' '+(s||'')).toLowerCase()});const seen=new Set();
  for(const s of MENU)for(const[,t,v]of s.items){seen.add(v+t);add('Screens and reports',t,s.sec,v)}
  for(const[,secs]of Object.values(GATE))for(const[,it]of secs)for(const[l,v,p]of it)if(v[0]!=='>'&&p)add('Screens and reports',l,'',v,p);
- for(const[k,t]of Object.entries(VT))add('Create a voucher','New '+t.name.toLowerCase(),t.key,k==='production'?'prod':'vch',k==='production'?{}:{type:k});
+ for(const[k,t]of VCH_TYPES)add('Create a voucher','New '+t.name.toLowerCase(),t.key,'vch',{type:k});
  for(const l of Object.values(S.ledgers))add('Ledgers',l.name,G[l.group]?.name+(l.gstin?' · '+l.gstin:''),'lstmt',{id:l.id});
  for(const i of Object.values(S.items))add('Stock items',i.name,[i.category,i.code].filter(Boolean).join(' · '),'item-form',{id:i.id});
  for(const v of vSorted().slice().reverse()){const inv=VT[v.type]?.inv;add('Vouchers',`${v.no}${v.supInv?' (bill '+v.supInv+')':''}`,`${VT[v.type]?.name||''} · ${fmtD(v.date)} · ${v.party?lname(v.party):v.style||''} · ₹${inr(v.tot?.total,0)}`,inv?'invoice':VT[v.type]?.prod?'prod':'vch',inv||VT[v.type]?.prod?{id:v.id}:{type:v.type,id:v.id})}

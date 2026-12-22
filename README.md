@@ -129,6 +129,13 @@ The sheet shows what happened to every mail, and its menu turns automatic postin
 
 Mail rows are stored in `bill_files` under `mail/`. If *Start* says the books cannot store mail bills, run `supabase/schema.sql` once. `npm test` checks the robot. It takes its accounting rules from `src/app.html`, so rebuild and paste `Code.gs` again when those rules change.
 
+## Barcodes, labels and bulk items
+
+- **BCN barcodes:** every new item gets its own number. The format, the label printer (PDF, TSPL or ZPL), the bill paper (A4, A5, 80 mm or 58 mm) and the scanner are set under **Company and settings > Hardware & barcodes**.
+- **Items in bulk** (Gateway > Create): one row per item, with paste from Excel.
+- **Barcode labels** (menu key 9) and **Custom reports** (menu key 0) are under Display more reports.
+- Scan a BCN into the item box of a bill to pick that item.
+
 ## Moving data from the claude.ai version
 
 In the claude.ai page open **Import, export & backup → Download backup (.json)**. In the app, sign in, open the same screen and choose **Restore from a backup**.
