@@ -49,12 +49,11 @@ On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Vouche
 
 The website is the same app with the same login and data. It runs free on Cloudflare Workers, whose terms allow business use (Vercel's free plan is for personal, non-commercial use only).
 
-One-time setup, by whoever can manage this repository on GitHub:
+The address is meant for the Books users only. Anyone who opens it sees just the sign-in page; the data needs a Books login, and public sign-up is off in Supabase.
 
-1. Sign up free at dash.cloudflare.com (no card needed).
-2. **Workers & Pages → Create → Import a repository**: connect GitHub and choose `djimpexbooks`.
-3. Set **Build command** to `npm run build:www` and **Deploy command** to `npx wrangler deploy`. Under build variables add `ELECTRON_SKIP_BINARY_DOWNLOAD` = `1` so the build is quick. Deploy.
-4. The site opens at `https://djimpex-books.<your-account>.workers.dev`. Every push to `main` updates it.
+One-time setup: in Cloudflare, **Workers & Pages → Create → Import a repository**, connect GitHub and choose `djimpexbooks`. Every push to `main` then updates the website; the build settings are in `wrangler.jsonc`.
+
+Optional: the project's **Access** tab can also ask for an email code before the page opens. Cloudflare asks for card details to turn that on, even on the free plan.
 
 - **iPhone / iPad:** open the address in Safari, then **Share → Add to Home Screen**.
 - **Windows:** open it in Edge or Chrome and choose **Install app** in the address bar.
