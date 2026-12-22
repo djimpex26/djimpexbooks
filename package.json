@@ -6,6 +6,7 @@
   "author": "D J IMPEX",
   "main": "electron/main.js",
   "scripts": {
+    "test": "node --test",
     "build:www": "node scripts/build-www.mjs",
     "desktop": "npm run build:www && electron .",
     "dist:win": "npm run build:www && electron-builder --win --publish never",

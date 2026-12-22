@@ -24,6 +24,10 @@ for (const [from, to] of Object.entries(swaps)) {
 const build = process.env.GITHUB_RUN_NUMBER ? `1.0.${process.env.GITHUB_RUN_NUMBER}` : 'dev';
 app = app.replace("'__APP_BUILD__'", JSON.stringify(build));
 
+// The assistant (chat and checks on the books) lives in its own files, loaded after the main script.
+for (const f of ['checks.js', 'assistant.js']) fs.copyFileSync(src(f), path.join(out, f));
+app += '\n<script src="checks.js"></script>\n<script src="assistant.js"></script>';
+
 // Cloud settings: environment variables win (CI), else src/config.js.
 let config = fs.readFileSync(src('config.js'), 'utf8');
 if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
