@@ -1,6 +1,6 @@
 /* Offline copy of the website's own files. Books data never passes through here: requests to Supabase are left alone. */
 const CACHE = 'books-__BUILD_ID__';
-const CORE = ['./', 'config.js', 'unlock.js', 'pwa.js', 'vendor/supabase.js', 'icon.png', 'manifest.webmanifest'];
+const CORE = __CORE__; // filled in by scripts/build-www.mjs
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('books-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

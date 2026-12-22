@@ -65,5 +65,8 @@ fs.writeFileSync(path.join(out, 'index.html'), doc);
 // The offline copy is renewed whenever any built file changes.
 const hash = crypto.createHash('sha256');
 for (const f of fs.readdirSync(out, { recursive: true }).sort()) { const p = path.join(out, f); if (fs.statSync(p).isFile()) hash.update(f).update(fs.readFileSync(p)); }
-fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(src('web/sw.js'), 'utf8').replace('__BUILD_ID__', hash.digest('hex').slice(0, 12)));
+// Every file beside index.html works offline from the first visit; the large libraries are added when first used.
+const core = ['./', 'vendor/supabase.js', ...fs.readdirSync(out).filter(f => !['index.html', '_headers', 'vendor'].includes(f))];
+fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(src('web/sw.js'), 'utf8')
+  .replace('__BUILD_ID__', hash.digest('hex').slice(0, 12)).replace('__CORE__', JSON.stringify(core)));
 console.log('www/ built:', fs.readdirSync(out).join(', '));
