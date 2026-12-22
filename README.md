@@ -88,6 +88,17 @@ Lines of a scanned bill do not need a stock item: they keep the bill's own descr
 
 To keep the scans with the vouchers in the cloud, run `supabase/schema.sql` again once (it adds the private `bill_files` table). The reader files live in `src/vendor/ocr` (see the README there).
 
+## Ask your books (menu key 8, or Ask in the top strip)
+
+A chat screen that checks the books and answers questions, in English or in Hindi typed with English letters: *any duplicate bills?*, *GST mistakes*, *how much do we owe?*, *purchases from (party) last month*, *bills without a scan*, *which mail bills are pending?*, *paid 5000 to (party) by UPI*.
+
+- It is not an AI service. Checks are fixed rules (`src/checks.js`) and answers come from the same figures as the reports (`src/assistant.js`), so it is free, works offline, needs no key and sends nothing out. A question it does not understand gets a plain "I did not understand", never a guess.
+- It checks repeats (bills, payments, voucher numbers, ledgers, items), totals and postings, the printed bill total, IGST against CGST/SGST, GSTIN check letters, missing HSN and bill numbers, negative stock and cash, and bills settled for more than their value.
+- It changes nothing by itself. Deleting a repeat, recalculating an entry or saving a payment always waits for a confirmation. **This is fine** hides a finding on every device until that entry changes.
+- Bills waiting in the mail come from `window.djMailBills()`, which the Gmail link provides.
+
+`npm test` runs the rules against books with planted mistakes.
+
 ## Bills from Gmail (menu key 7)
 
 `mail-robot/robot.js` is a Google Apps Script that lives in the Google account that receives the bills. It needs no Claude account, computer or server. Every 10 minutes it reads new mail from the chosen sender, has two of Google's free Gemini models read each bill, and compares both answers with each other and with the books.
