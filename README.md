@@ -49,14 +49,11 @@ On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Vouche
 
 The website is the same app with the same login and data. It runs free on Cloudflare Workers, whose terms allow business use (Vercel's free plan is for personal, non-commercial use only).
 
-The website is private: Cloudflare Access asks for an email code before the page opens, and only the emails on its list get in. After that comes the normal Books sign-in.
+The address is meant for the Books users only. Anyone who opens it sees just the sign-in page; the data needs a Books login, and public sign-up is off in Supabase.
 
-One-time setup:
+One-time setup: in Cloudflare, **Workers & Pages → Create → Import a repository**, connect GitHub and choose `djimpexbooks`. Every push to `main` then updates the website; the build settings are in `wrangler.jsonc`.
 
-1. In Cloudflare, **Workers & Pages → Create → Import a repository**: connect GitHub and choose `djimpexbooks`. Every push to `main` then updates the website; the build settings are in `wrangler.jsonc`.
-2. Open the project's **Access** tab, choose **Protect this Worker behind Access → All traffic**, and allow only the users' emails. Do this before sharing the address, and check in a private window that the email question appears.
-
-To add or remove a person, change the emails in that Access policy as well as their Books login.
+Optional: the project's **Access** tab can also ask for an email code before the page opens. Cloudflare asks for card details to turn that on, even on the free plan.
 
 - **iPhone / iPad:** open the address in Safari, then **Share → Add to Home Screen**.
 - **Windows:** open it in Edge or Chrome and choose **Install app** in the address bar.
