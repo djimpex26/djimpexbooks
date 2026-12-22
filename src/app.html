@@ -172,6 +172,7 @@ summary .acc-row span:first-of-type{flex:1}
 @media (max-width:520px){.form{grid-template-columns:minmax(0,1fr)}.f.w2{grid-column:auto}.vt{grid-template-columns:minmax(0,1fr)}.kpi .v{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<link rel="stylesheet" href="gateway.css">
 <script>
 /* Theme for this device: 'light', 'dark' or 'system' (follows the phone or computer setting). */
 const THEMES=[['system','System default'],['light','Light'],['dark','Dark']];
@@ -187,13 +188,16 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if
 <header class="top">
   <button class="btn sm menu-btn" id="menuBtn" type="button">Menu</button>
   <div class="brand"><span class="dot"></span><b id="coName">D J IMPEX</b><small id="coBrand">Urban Tomato</small></div>
-  <div class="period"><label for="pFrom">Period</label><input type="date" id="pFrom"><span>to</span><input type="date" id="pTo"></div>
+  <div class="period"><label for="pFrom">Period</label><input type="date" id="pFrom"><span>to</span><input type="date" id="pTo"><button class="btn sm" type="button" id="perBtn" data-period hidden title="Change period (F2)"></button></div>
+  <button class="btn sm" type="button" id="goBtn" data-goto hidden><span>Go to a report, party or bill</span><kbd>Alt+G</kbd></button>
   <div class="status"><span id="storeState" class="pill">Loading</span><span id="todayLbl"></span></div>
 </header>
 <div class="shell">
   <nav class="gw" id="gw" aria-label="Gateway menu"></nav>
   <main id="main"><div class="empty">Opening your books…</div></main>
+  <aside class="fbar" id="fbar" aria-label="Function keys" hidden></aside>
 </div>
+<nav class="bnav" id="bnav" aria-label="Main" hidden></nav>
 <div id="modalRoot"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -387,9 +391,10 @@ async function initCloud(){
  CLOUD.sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true}});setStoreLabel();
  let session=null;try{session=(await CLOUD.sb.auth.getSession()).data.session}catch(e){}
  const cached=await IDB.get('state').catch(()=>null);
- if(!session){if(cached&&cached.user&&!navigator.onLine){CLOUD.user={id:cached.user,email:''};return startCloud(CLOUD.user)}return showLogin()}
+ if(!session){if(cached&&cached.user&&!navigator.onLine){CLOUD.user={id:cached.user,email:''};await Unlock.gate(CLOUD.user);return startCloud(CLOUD.user)}return showLogin()}
+ await Unlock.gate(session.user);
  return startCloud(session.user)}
-function showLogin(msg){S.ready=false;$('#gw').innerHTML='';setStoreLabel();
+function showLogin(msg){S.ready=false;$('#gw').innerHTML='';setStoreLabel();document.dispatchEvent(new Event('dj:render'));
  $('#main').innerHTML=`<div style="max-width:420px;margin:40px auto">${head('Sign in','Use the email and password your administrator created for you.')}
  <form class="card" id="loginF"><div class="form" style="grid-template-columns:minmax(0,1fr)"><div class="f"><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="username" required></div><div class="f"><label for="lgP">Password</label><input id="lgP" type="password" autocomplete="current-password" required></div></div>
  <div class="bar"><button class="btn pri" type="submit">Sign in</button><span class="hint neg" id="lgErr">${esc(msg||'')}</span></div></form></div>`;
@@ -431,6 +436,7 @@ async function nativeSave(filename,data){
  const blob=data instanceof Blob?data:new Blob([data],{type:mime});
  const Cap=window.Capacitor;
  if(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()){try{const {Filesystem,Share}=Cap.Plugins;const w=await Filesystem.writeFile({path:filename,data:await blobToB64(blob),directory:'CACHE'});await Share.share({title:filename,url:w.uri,dialogTitle:'Save or send '+filename});return true}catch(e){if(!/cancel/i.test(e?.message||''))toast('Could not share the file: '+(e.message||e));return false}}
+ if(window.webShareFile&&await webShareFile(filename,blob))return true;
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Saved '+filename);return true}
 const canPrint=()=>!(window.claude&&typeof claude.use==='function')&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 
@@ -453,11 +459,12 @@ function stockAt(to,strict){return M('stk'+to+(strict?'s':''),()=>{
  const R={};const g0=godowns()[0];
  for(const it of Object.values(S.items)){const q=+it.opQty||0;R[it.id]={qty:q,val:r2(q*(+it.opRate||0)),gd:{},bt:{}};if(q){R[it.id].gd[it.opGodown||g0]=q;R[it.id].bt[it.opBatch||'']=q}}
  for(const v of vSorted()){if(strict?v.date>=to:v.date>to)break;if(VT[v.type]?.prod){prodApply(v,R,g0);continue}if(!VT[v.type]?.inv)continue;
-  for(const ln of v.lines||[]){const r=R[ln.item];if(!r)continue;const q=+ln.qty||0;const avg=r.qty>0?r.val/r.qty:(+S.items[ln.item]?.purRate||ln.rate||0);
+  for(const ln of v.lines||[]){const r=R[ln.item];if(!r)continue;const q=+ln.qty||0;const noCost=!(r.qty>0&&r.val>0)&&!(+S.items[ln.item]?.purRate);const avg=r.qty>0?r.val/r.qty:(+S.items[ln.item]?.purRate||ln.rate||0);
    const gd=ln.godown||g0,bt=ln.batch||'';
    if(v.type==='purchase'){r.val+=ln.taxable;r.qty+=q;r.gd[gd]=(r.gd[gd]||0)+q;r.bt[bt]=(r.bt[bt]||0)+q}
    else if(v.type==='creditnote'){r.val+=avg*q;r.qty+=q;r.gd[gd]=(r.gd[gd]||0)+q;r.bt[bt]=(r.bt[bt]||0)+q}
-   else{r.qty-=q;r.val=r.qty>0?r.val-avg*q:r.qty*avg;r.gd[gd]=(r.gd[gd]||0)-q;r.bt[bt]=(r.bt[bt]||0)-q}}}
+   else{r.qty-=q;r.val=r.qty>0?r.val-avg*q:r.qty*avg;r.gd[gd]=(r.gd[gd]||0)-q;r.bt[bt]=(r.bt[bt]||0)-q}
+   if(v.type==='sales'||v.type==='creditnote'){const s=v.type==='sales'?1:-1;r.cogs=(r.cogs||0)+s*avg*q;if(noCost&&s>0)r.nocost=(r.nocost||0)+q}}}
  let total=0,pcs=0;for(const k in R){const r=R[k];r.val=r2(r.val);r.avg=r.qty?r.val/r.qty:0;total+=r.qty>0?r.val:0;if(!isFabric(S.items[k]))pcs+=r.qty}
  R.__total=r2(total);R.__pcs=pcs;return R})}
 function movements(from,to){return M('mv'+from+to,()=>{
@@ -503,8 +510,8 @@ const MENU=[
 ];
 let cur={view:'home',p:{}};const hist=[];
 const P={from:'',to:''};
-function go(view,p={},push=true){if(push&&cur.view)hist.push(cur);cur={view,p};try{history.replaceState(null,'','#'+view)}catch(e){}render();window.scrollTo(0,0);$('#gw').classList.remove('open')}
-function back(){const h=hist.pop();if(h){cur=h;render()}else go('home',{},false)}
+function go(view,p={},push=true){if(push&&cur.view){cur.y=window.scrollY;hist.push(cur)}if(view==='home'&&!p.menu)hist.length=0;cur={view,p};try{history.replaceState(null,'','#'+view)}catch(e){}render();window.scrollTo(0,0);$('#gw').classList.remove('open')}
+function back(){const h=hist.pop();if(h){cur=h;render();window.scrollTo(0,h.y||0)}else go('home',{},false)}
 function renderMenu(){
  $('#gw').innerHTML=MENU.map(s=>`<h4>${esc(s.sec)}</h4>`+s.items.map(([k,t,v])=>`<button type="button" data-go="${v}" class="${cur.view===v?'on':''}"><kbd>${k}</kbd>${esc(t)}</button>`).join('')).join('');
 }
@@ -535,12 +542,13 @@ function render(){
  if(!S.ready){return}
  if(S.company){$('#coName').textContent=S.company.name||'Company';$('#coBrand').textContent=S.company.brand||''}
  if(!P.from){const fy=defaultFY();P.from=fy[0];P.to=fy[1];$('#pFrom').value=P.from;$('#pTo').value=P.to}
- if(!S.company){$('#gw').innerHTML='';$('#main').innerHTML=VIEWS.setup.render();VIEWS.setup.after?.($('#main'));return}
+ if(!S.company){$('#gw').innerHTML='';$('#main').innerHTML=VIEWS.setup.render();VIEWS.setup.after?.($('#main'));document.dispatchEvent(new Event('dj:render'));return}
  renderMenu();
  const V=VIEWS[cur.view]||VIEWS.home;
  formDirty=false;
  let html;try{html=V.render(cur.p||{})}catch(err){console.error(err);html=`<div class="banner"><b>This screen hit a problem.</b> ${esc(err.message)}</div>`}
  $('#main').innerHTML=html;V.after?.($('#main'),cur.p||{});
+ document.dispatchEvent(new Event('dj:render')); // the layout in gateway.js redraws its bars
 }
 function defaultFY(){const t=todayISO();const y=+t.slice(0,4),m=+t.slice(5,7);const s=m>=4?y:y-1;const fs=S.company?.fyStartMonth||4;return[`${s}-04-01`,`${s+1}-03-31`]}
 $('#pFrom').addEventListener('change',e=>{P.from=e.target.value||P.from;if(!VIEWS[cur.view]?.form)render()});
@@ -549,8 +557,8 @@ $('#menuBtn').onclick=()=>$('#gw').classList.toggle('open');
 const head=(title,sub,acts='')=>`<div class="ph"><div><h1>${esc(title)}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="acts">${acts}<button class="btn" type="button" data-back>Back <span class="muted">Esc</span></button></div></div>`;
 document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))back()});
 const periodSub=()=>`${fmtD(P.from)} to ${fmtD(P.to)}`;
-const exportBtn=name=>`<button class="btn" type="button" data-csv="${esc(name)}">Export</button>`;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-csv]');if(!b)return;if(!$$('main table.t').length)return;const name=b.dataset.csv;
+const exportBtn=name=>`${canPrint()?'<button class="btn" type="button" data-print>Print</button>':''}<button class="btn" type="button" data-pdf>PDF</button><button class="btn" type="button" data-csv="${esc(name)}">Export</button>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-csv]');if(!b)return;if(!$$('main table.t, main .side2 .acc-row').length)return;const name=b.dataset.csv;
  exportMenu(name,()=>({[(($('main h1')?.textContent)||name).slice(0,31)]:tablesAOA()}))});
 async function saveFile(filename,data){
  if(!DL&&!(window.claude&&typeof claude.use==='function'))return nativeSave(filename,data);
@@ -626,46 +634,6 @@ function readCompany(f){const fdx=new FormData(f);const d=Object.fromEntries(fdx
  d.godowns=String(d.godowns||'').split(',').map(s=>s.trim()).filter(Boolean);if(!d.godowns.length)d.godowns=['Main Location'];return{...(S.company||{}),...d}}
 
 /* ---------- dashboard ---------- */
-VIEWS.home={render:()=>{
- const t=todayISO(),ms=t.slice(0,8)+'01';
- const pl=plFor(ms,t);const B=balances('0000-01-01',t);
- const sum=(gs,sign)=>r2(Object.values(S.ledgers).filter(l=>gs.some(g=>inGroup(l.group,g))).reduce((a,l)=>a+(B[l.id]?.cl||0),0)*sign);
- const recv=sum(['sd'],1),pay=sum(['sc'],-1),cash=sum(['cash','bank','bod'],1);
- const stk=stockAt(t);const mSales=r2(-pl.sales.t),mPur=r2(pl.pur.t);
- const gstOut=r2(-['L-ocgst','L-osgst','L-oigst'].reduce((a,id)=>a+((balances(ms,t)[id]?.dr||0)-(balances(ms,t)[id]?.cr||0)),0));
- const gstIn=r2(['L-icgst','L-isgst','L-iigst'].reduce((a,id)=>a+((balances(ms,t)[id]?.dr||0)-(balances(ms,t)[id]?.cr||0)),0));
- const low=Object.values(S.items).filter(i=>(+i.reorder||0)>0&&(stk[i.id]?.qty||0)<=+i.reorder).length;
- // last 6 months sales
- const months=[];let d=new Date(t.slice(0,7)+'-01T00:00:00Z');for(let i=5;i>=0;i--){const x=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-i,1));months.push(x.toISOString().slice(0,7))}
- const mv=months.map(m=>{let s=0;for(const v of Object.values(S.vouchers)){if(v.date.slice(0,7)!==m)continue;if(v.type==='sales')s+=v.tot.taxable;if(v.type==='creditnote')s-=v.tot.taxable}return r2(s)});
- const mx=Math.max(1,...mv);const W=520,H=170,bw=W/6;
- const chart=`<svg class="chart" viewBox="0 0 ${W} ${H+34}" role="img" aria-label="Net sales by month">
-  ${[0,.5,1].map(f=>`<line x1="0" x2="${W}" y1="${10+H*(1-f)}" y2="${10+H*(1-f)}" stroke="var(--line)" stroke-width="1"/>`).join('')}
-  ${mv.map((v,i)=>{const h=Math.max(0,v)/mx*H;return `<rect x="${i*bw+bw*.22}" y="${10+H-h}" width="${bw*.56}" height="${h}" rx="3" fill="${i===5?'var(--accent)':'var(--muted)'}" opacity="${i===5?1:.45}"/><text x="${i*bw+bw/2}" y="${H+26}" text-anchor="middle" font-size="11" fill="var(--muted)">${MON[+months[i].slice(5)-1]}</text>${v?`<text x="${i*bw+bw/2}" y="${10+H-h-5}" text-anchor="middle" font-size="10.5" fill="var(--ink)" font-family="IBM Plex Mono,monospace">${inr(v/1000,0)}k</text>`:''}`}).join('')}</svg>`;
- const recent=vSorted().slice(-8).reverse();
- const sampleN=[...Object.values(S.ledgers),...Object.values(S.items),...Object.values(S.vouchers)].filter(x=>x.sample).length;
- // top styles this month
- const top={};for(const v of Object.values(S.vouchers)){if(v.type!=='sales'||v.date<ms)continue;for(const l of v.lines){const it=S.items[l.item];const k=it?.style||l.name;top[k]=(top[k]||0)+l.qty}}
- const topR=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5);
- return `${sampleN?`<div class="banner"><b>Sample data is loaded.</b> The parties, items and vouchers marked “Sample” are examples so you can try every screen. Remove them in <button class="btn link" data-go="company" type="button">Company &amp; GST setup</button> before entering your real books.</div>`:''}
- ${!S.company.state?`<div class="banner"><b>Add your GST state.</b> Until your state is set, every invoice is taxed as CGST + SGST. <button class="btn link" data-go="company" type="button">Open company setup</button></div>`:''}
- <div class="ph"><div><h1>Dashboard</h1><div class="sub">${esc(S.company.name)} · ${fmtD(t)} · figures for ${MON[+t.slice(5,7)-1]} ${t.slice(0,4)} unless marked</div></div>
- <div class="acts"><button class="btn pri" type="button" data-go="vch" data-p='{"type":"sales"}'>New sale <span style="opacity:.7">F8</span></button><button class="btn" type="button" data-go="vch" data-p='{"type":"purchase"}'>New purchase <span class="muted">F9</span></button><button class="btn" type="button" data-go="vch" data-p='{"type":"receipt"}'>Receipt <span class="muted">F6</span></button><button class="btn" type="button" data-go="vch" data-p='{"type":"payment"}'>Payment <span class="muted">F5</span></button></div></div>
- <div class="kpis">
-  <button class="kpi" type="button" data-go="sreg"><div class="l">Sales this month</div><div class="v">₹${inr(mSales,0)}</div><div class="s">taxable value, net of returns</div></button>
-  <button class="kpi" type="button" data-go="preg"><div class="l">Purchases this month</div><div class="v">₹${inr(mPur,0)}</div><div class="s">taxable value</div></button>
-  <button class="kpi" type="button" data-go="outstanding" data-p='{"kind":"r"}'><div class="l">Receivables</div><div class="v">₹${inr(recv,0)}</div><div class="s">all sundry debtors, today</div></button>
-  <button class="kpi" type="button" data-go="outstanding" data-p='{"kind":"p"}'><div class="l">Payables</div><div class="v">₹${inr(pay,0)}</div><div class="s">all sundry creditors, today</div></button>
-  <button class="kpi" type="button" data-go="brs"><div class="l">Cash &amp; bank</div><div class="v">₹${inr(cash,0)}</div><div class="s">as per books</div></button>
-  <button class="kpi" type="button" data-go="stock"><div class="l">Stock in hand</div><div class="v">₹${inr(stk.__total,0)}</div><div class="s">${inr(stk.__pcs,0)} pcs at average cost</div></button>
-  <button class="kpi" type="button" data-go="gstr3b"><div class="l">GST this month</div><div class="v">₹${inr(gstOut-gstIn,0)}</div><div class="s">output ${inr(gstOut,0)} less input ${inr(gstIn,0)}</div></button>
-  <button class="kpi" type="button" data-go="reorder"><div class="l">Reorder alerts</div><div class="v">${low}</div><div class="s">items at or below reorder level</div></button>
- </div>
- <div class="side2">
-  <div class="card"><div class="sec-t" style="margin-top:0">Net sales, last 6 months</div>${chart}</div>
-  <div class="card"><div class="sec-t" style="margin-top:0">Best-selling styles this month</div>${topR.length?`<table class="t"><tbody>${topR.map(([k,q])=>`<tr><td>${esc(k)}</td><td class="n">${inr(q,0)} pcs</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No sales yet this month.</div>'}</div>
- </div>
- <div class="sec-t">Recent vouchers</div>${vchTable(recent)}`}};
 function vchTable(list){if(!list.length)return'<div class="card empty">No vouchers yet. Press F8 to record a sale or F9 for a purchase.</div>';
  return `<div class="tw"><table class="t"><thead><tr><th>Date</th><th>Particulars</th><th>Type</th><th>No.</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>${list.map(v=>{
   const pe=v.entries?.[0];const party=v.type==='production'?'Style '+(v.style||'')+' · '+kg3(v.tot?.kg)+' kg → '+inr(v.tot?.pcs||0,0)+' pcs':v.party?lname(v.party):(v.account?lname(v.account):(pe?lname(pe.l):''));
@@ -1480,10 +1448,10 @@ VIEWS.items={render:p=>{const st=stockAt(P.to);const q=(p.q||'').toLowerCase();
  after:(el,p)=>{let t;$('#iq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{cur.p={...p,q:e.target.value};render();const i=$('#iq');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)}}};
 
 /* ---------- day book ---------- */
-VIEWS.daybook={render:p=>{const ty=p.t||'';const list=vSorted().filter(v=>v.date>=P.from&&v.date<=P.to&&(!ty||v.type===ty)).reverse();
- return `${head('Day book',periodSub()+` · ${list.length} vouchers`,exportBtn('day-book'))}
+VIEWS.daybook={render:p=>{const ty=p.t||'';const list=vSorted().filter(v=>v.date>=P.from&&v.date<=P.to&&(!ty||v.type===ty)&&(!p.m||v.date.slice(0,7)===p.m)).reverse();
+ return `${head('Day book',(p.m?MON[+p.m.slice(5)-1]+' '+p.m.slice(0,4):periodSub())+` · ${list.length} vouchers`,exportBtn('day-book'))}
  <div class="chips" style="margin-bottom:12px"><button class="chip ${!ty?'on':''}" type="button" data-ty="">All</button>${Object.entries(VT).map(([k,t])=>`<button type="button" class="chip ${ty===k?'on':''}" data-ty="${k}">${t.name}</button>`).join('')}</div>${vchTable(list)}`},
- after:(el,p)=>{$$('[data-ty]').forEach(b=>b.onclick=()=>{cur.p={t:b.dataset.ty};render()})}};
+ after:(el,p)=>{$$('[data-ty]').forEach(b=>b.onclick=()=>{cur.p={...cur.p,t:b.dataset.ty};render()})}};
 
 /* ---------- accounting reports ---------- */
 function groupBlock(gid,B,sign,period){ // returns {total, html}
@@ -1539,15 +1507,15 @@ VIEWS.lstmt={render:p=>{const id=p.id;const opts=Object.values(S.ledgers).sort((
  <tr class="grp"><td>${fmtD(P.from)}</td><td>Opening balance</td><td></td><td></td><td class="n">${B.op>0?inr(B.op):''}</td><td class="n">${B.op<0?inr(-B.op):''}</td><td class="n">${drcr(B.op)}</td></tr>${rows.join('')}
  <tr class="tot"><td></td><td>Totals for the period</td><td></td><td></td><td class="n">${inr(B.dr)}</td><td class="n">${inr(B.cr)}</td><td class="n">${drcr(B.cl)}</td></tr></tbody></table></div>`},
  after:()=>{$('#lsSel').onchange=e=>{cur.p={id:e.target.value};render()}}};
-VIEWS.outstanding={render:p=>{const kind=p.kind||'r';const B=balances('0000-01-01',P.to);const grp=kind==='r'?'sd':'sc';const sign=kind==='r'?1:-1;
+VIEWS.outstanding={render:p=>{const kind=p.kind||'r';const B=balances('0000-01-01',P.to);const grp=kind==='r'?'sd':'sc';const sign=kind==='r'?1:-1;const at=P.to>todayISO()?todayISO():P.to; // age bills to today when the period ends later
  const parties=ledgersIn(grp).map(l=>({l,bal:r2((B[l.id]?.cl||0)*sign)})).filter(x=>x.bal).sort((a,b)=>b.bal-a.bal);
  const ag=[0,0,0,0];let tot=0;
  const rows=parties.map(({l,bal})=>{tot+=bal;const bills=billsFor(l.id,kind).filter(b=>b.pending>0.009&&b.date<=P.to);const cd=+l.creditDays||0;
-  const br=bills.map(b=>{const age=daysBetween(b.date,P.to);const k=age<=30?0:age<=60?1:age<=90?2:3;ag[k]+=b.pending;const due=addDays(b.date,cd);const od=P.to>due;
+  const br=bills.map(b=>{const age=daysBetween(b.date,at);const k=age<=30?0:age<=60?1:age<=90?2:3;ag[k]+=b.pending;const due=addDays(b.date,cd);const od=at>due;
    return `<tr class="sub click" data-go="invoice" data-p='${esc(JSON.stringify({id:b.id}))}'><td>${esc(b.no)} · ${fmtD(b.date)}</td><td class="n">${inr(b.amt)}</td><td class="n">${inr(b.pending)}</td><td class="n">${age} days</td><td>${od&&cd?'<span class="pill red">Overdue</span>':cd?'Due '+fmtD(due):''}</td></tr>`}).join('');
   const billed=r2(bills.reduce((a,b)=>a+b.pending,0));const onacc=r2(bal-billed);
   return `<tr class="grp click" data-go="lstmt" data-p='${esc(JSON.stringify({id:l.id}))}'><td>${esc(l.name)}${l.phone?` <span class="muted">${esc(l.phone)}</span>`:''}</td><td></td><td class="n">${inr(bal)}</td><td></td><td>${cd?cd+' days credit':''}</td></tr>${br}${r2(onacc)?`<tr class="sub"><td>On account / opening</td><td></td><td class="n">${inr(onacc)}</td><td></td><td></td></tr>`:''}`}).join('');
- return `${head(kind==='r'?'Receivables':'Payables',`as at ${fmtD(P.to)} · bill-wise with ageing`,`<button class="btn" type="button" data-go="outstanding" data-p='{"kind":"${kind==='r'?'p':'r'}"}'>${kind==='r'?'Show payables':'Show receivables'}</button>${exportBtn(kind==='r'?'receivables':'payables')}`)}
+ return `${head(kind==='r'?'Receivables':'Payables',`as at ${fmtD(at)} · bill-wise with ageing`,`<button class="btn" type="button" data-go="outstanding" data-p='{"kind":"${kind==='r'?'p':'r'}"}'>${kind==='r'?'Show payables':'Show receivables'}</button>${exportBtn(kind==='r'?'receivables':'payables')}`)}
  <div class="kpis"><div class="kpi"><div class="l">0-30 days</div><div class="v">₹${inr(ag[0],0)}</div></div><div class="kpi"><div class="l">31-60 days</div><div class="v">₹${inr(ag[1],0)}</div></div><div class="kpi"><div class="l">61-90 days</div><div class="v">₹${inr(ag[2],0)}</div></div><div class="kpi"><div class="l">Over 90 days</div><div class="v ${ag[3]?'neg':''}">₹${inr(ag[3],0)}</div></div></div>
  <div class="tw"><table class="t"><thead><tr><th>Party / bill</th><th class="n">Bill amount</th><th class="n">Pending</th><th class="n">Age</th><th>Status</th></tr></thead><tbody>${rows||'<tr><td colspan="5" class="empty">Nothing outstanding.</td></tr>'}<tr class="tot"><td>Total</td><td></td><td class="n">${inr(tot)}</td><td></td><td></td></tr></tbody></table></div>`}};
 function register(types,title,file){const list=vSorted().filter(v=>types.includes(v.type)&&v.date>=P.from&&v.date<=P.to);const T={taxable:0,cgst:0,sgst:0,igst:0,total:0,qty:0};
@@ -1898,6 +1866,7 @@ VIEWS.settings={form:true,render:()=>{const c=S.company||{};const bc=billCfg();c
  <div class="card"><div class="sec-t" style="margin-top:0">Theme on this device</div>
  <div class="chips" role="radiogroup" aria-label="Theme">${THEMES.map(([k,l])=>`<label class="chk"><input type="radio" name="appTheme" value="${k}" ${themeGet()===k?'checked':''}>${l}</label>`).join('')}</div>
  <p class="hint">System default follows the light or dark setting of this phone or computer. Each device keeps its own choice.</p></div>
+ ${Unlock.card()}
  <form id="stf" class="card" data-save>
  <div class="sec-t" style="margin-top:0">Dropdown lists</div>
  <p class="hint">One value per line. These are the choices offered when you create items and enter bills. A new value typed on an item is added here automatically.</p>
@@ -1996,7 +1965,9 @@ function gridEntry(type,onDone){
 }
 
 /* ---------- export menu for reports ---------- */
-function tablesAOA(){const out=[];for(const t of $$('main table.t')){for(const tr of t.rows)out.push([...tr.cells].map(c=>{const inp=c.querySelector('input,select');const s=(inp?inp.value:c.innerText).replace(/\s+/g,' ').trim();const n=s.replace(/,/g,'').replace(/ (Dr|Cr)$/,'');return /^-?\d+(\.\d+)?$/.test(n)&&s!==''&&!/^0\d/.test(n)?(/ Cr$/.test(s)?-(+n):+n):s}));out.push([])}return out}
+function tablesAOA(){const out=[];for(const t of $$('main table.t')){for(const tr of t.rows)out.push([...tr.cells].map(c=>{const inp=c.querySelector('input,select');const s=(inp?inp.value:c.innerText).replace(/\s+/g,' ').trim();const n=s.replace(/,/g,'').replace(/ (Dr|Cr)$/,'');return /^-?\d+(\.\d+)?$/.test(n)&&s!==''&&!/^0\d/.test(n)?(/ Cr$/.test(s)?-(+n):+n):s}));out.push([])}
+ if(!out.length)for(const b of reportBlocks(true))out.push(...b.rows.map(r=>r.c.map(c=>{const n=c.t.replace(/,/g,'');return c.n&&/^-?\d+(\.\d+)?$/.test(n)?+n:c.t})),[]);
+ return out}
 function htmlDoc(title,sheets){const tb=aoa=>`<table>${aoa.map((r,i)=>`<tr>${r.map(c=>i===0?`<th>${esc(c)}</th>`:`<td${typeof c==='number'?' class="n"':''}>${esc(typeof c==='number'?c.toLocaleString('en-IN',{maximumFractionDigits:2}):c)}</td>`).join('')}</tr>`).join('')}</table>`;
  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Arial,sans-serif;font-size:12px;margin:20px;color:#111}h1{font-size:18px}h2{font-size:14px;margin-top:22px}table{border-collapse:collapse;margin-bottom:10px}td,th{border:1px solid #bbb;padding:3px 6px}th{background:#eee;text-align:left}.n{text-align:right}</style></head><body><h1>${esc(title)}</h1><p>${esc(S.company?.name||'')} · exported ${fmtD(todayISO())}</p>${Object.entries(sheets).map(([n,a])=>`<h2>${esc(n)}</h2>${tb(a)}`).join('')}</body></html>`}
 async function saveSheets(base,sheets,fmt){
@@ -2102,6 +2073,9 @@ VIEWS.backup={form:true,render:()=>`${head('Import, export & backup','Move data 
     for(const c of ['ledgers','items','vouchers'])for(const o of Object.values(d[c]||{})){await put(c,o);k++;if(k%25===0)$('#bkMsg').textContent=`Restored ${k} of ${n}…`}
     $('#bkMsg').textContent=`Restored ${k} records.`;toast('Backup restored')})}}};
 
+</script>
+<script src="gateway.js"></script>
+<script>
 /* ---------- boot ---------- */
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&VIEWS[h]&&h!==cur.view&&S.ready)go(h)});
 (function boot(){const h=location.hash.slice(1);if(h&&VIEWS[h]&&!['vch','invoice','ledger-form','item-form'].includes(h))cur.view=h;setStoreLabel();$('#todayLbl').textContent=fmtD(todayISO());initStore()})();

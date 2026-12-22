@@ -3,6 +3,7 @@ name: Build apps
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,8 @@ jobs:
         run: npx capacitor-assets generate --android --iconBackgroundColor '#fff6f2' --splashBackgroundColor '#fff6f2'
         continue-on-error: true
       - run: npx cap sync android
+      - name: Allow fingerprint and face unlock
+        run: sed -i 's#</manifest>#    <uses-permission android:name="android.permission.USE_BIOMETRIC" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - name: Let the app follow the phone's light or dark setting
         run: sed -i 's/Theme\.AppCompat\.Light\./Theme.AppCompat.DayNight./g' android/app/src/main/res/values/styles.xml
         continue-on-error: true
@@ -69,6 +72,7 @@ jobs:
           path: dist/*.exe
 
   release:
+    if: github.event_name != 'pull_request'
     needs: [android, windows]
     runs-on: ubuntu-latest
     steps:
