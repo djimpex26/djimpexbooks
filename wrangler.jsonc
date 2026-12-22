@@ -7,6 +7,9 @@
   "workers_dev": true,
   // No extra addresses for test versions: only the locked main address exists.
   "preview_urls": false,
+  // Cloudflare's check on other branches runs "wrangler preview", which fails without this block. Empty: a test build
+  // gets no settings of its own, and no address because of the line above.
+  "previews": {},
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./www", "binding": "ASSETS" },
   // Every 4 hours, so the free database is not paused for lack of use.

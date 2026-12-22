@@ -29,6 +29,17 @@ Every push to `main` builds both apps on GitHub Actions and publishes them under
    ```
 6. Put the **Project URL** and **anon public key** in `src/config.js`, or add them as repository secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY` (secrets take priority).
 
+### Forgot password (email code)
+
+The sign-in screen has **Forgot password?**. The person enters their email, receives a code by email, types it in the app and chooses a new password. The code works in every app (Windows, Android, web); the web version also accepts the link in the same email.
+
+One-time setup in the Supabase dashboard:
+
+1. **Authentication → Emails → Reset password**: set the subject to `Your DJ Impex Books password code` and paste `supabase/email-templates/reset-password.html` as the body. The default template only has a link, so without this step the email carries no code.
+2. **Authentication → Emails → SMTP settings**: add your own email sender (for example Gmail with an app password, Zoho Mail, Brevo or Resend). Supabase's built-in sender only delivers to members of your Supabase team and only a few emails an hour, so staff would not receive codes without it.
+3. *(Web version only, for the link)* **Authentication → URL Configuration**: set **Site URL** to the web app's address and add it under **Redirect URLs**.
+4. *(Optional)* **Authentication → Providers → Email**: "Email OTP expiration" sets how long a code stays valid (default 1 hour).
+
 The anon key is designed to be public. Access is protected by the logins and the row-level security rules in `schema.sql`. Never put the `service_role` key in this repository.
 
 ## Finding your way around
@@ -117,6 +128,13 @@ A chat screen that checks the books and answers questions, in English or in Hind
 The sheet shows what happened to every mail, and its menu turns automatic posting on or off. The Books password is used once and not saved. Free tiers belong to Google and can change; on the free tier Google may use the bills to improve its products and people may review them.
 
 Mail rows are stored in `bill_files` under `mail/`. If *Start* says the books cannot store mail bills, run `supabase/schema.sql` once. `npm test` checks the robot. It takes its accounting rules from `src/app.html`, so rebuild and paste `Code.gs` again when those rules change.
+
+## Barcodes, labels and bulk items
+
+- **BCN barcodes:** every new item gets its own number. The format, the label printer (PDF, TSPL or ZPL), the bill paper (A4, A5, 80 mm or 58 mm) and the scanner are set under **Company and settings > Hardware & barcodes**.
+- **Items in bulk** (Gateway > Create): one row per item, with paste from Excel.
+- **Barcode labels** (menu key 9) and **Custom reports** (menu key 0) are under Display more reports.
+- Scan a BCN into the item box of a bill to pick that item.
 
 ## Moving data from the claude.ai version
 
