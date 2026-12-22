@@ -31,6 +31,20 @@ Every push to `main` builds both apps on GitHub Actions and publishes them under
 
 The anon key is designed to be public. Access is protected by the logins and the row-level security rules in `schema.sql`. Never put the `service_role` key in this repository.
 
+## Finding your way around
+
+The app opens on the **Gateway**: today's position on the left, the menu on the right. Arrow keys move, Enter opens, Esc goes back, and a letter beside a menu line opens it from anywhere. In any report, arrow to a line and press Enter to drill down to the ledger or voucher.
+
+| Key | Does |
+| --- | --- |
+| Alt+G or Ctrl+G | Go to any report, party, item or bill number |
+| F2 | Change the period |
+| F4 to F9, Ctrl+F8, Ctrl+F9 | New contra, payment, receipt, journal, sale, purchase, credit note, debit note |
+| F10 / F12 | Vouchers / Settings |
+| Alt+P / Alt+E | Print / export the report on screen |
+
+On a phone the same screens have a bar at the bottom: Gateway, Dashboard, Voucher, Go to, Menu. This layout, the dashboard and the business reports (payments and collections due, cash flow, ratio analysis, purchase analysis, style profit) live in `src/gateway.js` and `src/gateway.css`. A screen added to `MENU` in `app.html` appears on the Gateway and in Go to by itself.
+
 ## Bill scan (menu key 5)
 
 Scan purchase and sales bills with the phone camera (Document, Black & white or Colour look, rotate, several pages per bill), or add photos and PDFs. **Read bill** reads the supplier or customer, GSTIN, bill number and date, HSN code, GST rate, taxable value and bill total. Reading is free and works without internet: the app reads the text on the device itself (Tesseract for photos and scanned PDFs, pdf.js for the text of digital PDFs). No API key, no Supabase function and no charge per bill.
