@@ -1,0 +1,16 @@
+#lock{position:fixed;inset:0;z-index:90;background:var(--panel);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;overflow:auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));text-align:center}
+#lock img{border-radius:14px}
+#lock h2{margin:0;font-family:var(--f-display);font-size:22px}
+#lock .who{color:var(--muted)}
+#lock .dots{display:flex;gap:12px;height:16px}
+#lock .dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted)}
+#lock .dots i.on{background:var(--accent);border-color:var(--accent)}
+#lock .msg{min-height:20px;color:var(--bad)}
+#lock .pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}
+#lock .pad button{height:64px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font-size:24px;cursor:pointer}
+#lock .pad button:active{background:var(--accent-soft)}
+#lock .pad button.t{background:none;border-color:transparent;font-size:12px;line-height:1.25}
+#lock .pad button[data-act="del"]{font-size:20px}
+#lock .lk{background:none;border:0;color:var(--accent);text-decoration:underline;cursor:pointer;padding:8px}
+/* iPhones zoom the page when a field's text is under 16px. */
+@supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}

@@ -1,0 +1,14 @@
+// Cloudflare settings for the website version (free plan). See "Website" in README.md.
+{
+  "name": "djimpex-books",
+  "main": "cloud/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./www", "binding": "ASSETS" },
+  // Every 4 hours, so the free database is not paused for lack of use.
+  "triggers": { "crons": ["17 */4 * * *"] },
+  // Same public values as src/config.js. Never put the service_role key here.
+  "vars": {
+    "SUPABASE_URL": "https://avkunzhtwyvrnzcjfawc.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_18tRGDM0k3dt2Wkn0dBbAg_kPYMbW-5"
+  }
+}
